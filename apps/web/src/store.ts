@@ -1,11 +1,9 @@
 import gridUrl from "../../../shared/map/grid.dat?url";
 import territories from "../../../shared/map/territories.json";
-import topologyUrl from "../../../shared/map/topology.json?url";
-import type { GeometryCollection, Topology } from "topojson-specification";
+import shapesUrl from "../../../shared/map/shapes.json?url";
 import { COUNTRY_CODES } from "../../../shared/countries.ts";
-import { COLS, ROWS } from "../../../shared/grid.ts";
+import { COLS, ROWS, type Shapes } from "../../../shared/grid.ts";
 
-export type Countries = Topology<{ countries: GeometryCollection }>;
 export type Share = { flag: number; tiles: number };
 
 export const TERRITORIES: readonly string[] = territories.codes;
@@ -14,7 +12,7 @@ const STRIDE = 256;
 
 /** Live copy of the map. Tiles are numbered in reading order over land, exactly as on the server. */
 export class GameStore {
-  topology!: Countries;
+  shapes!: Shapes;
   /** Territory index + 1 per grid position; 0 is sea. */
   territoryAt!: Uint8Array;
   /** Tile id per grid position; -1 is sea. */
@@ -35,15 +33,15 @@ export class GameStore {
   private closed = false;
 
   static async load() {
-    const [grid, topology] = await Promise.all([
+    const [grid, shapes] = await Promise.all([
       fetch(gridUrl).then((res) => {
         if (!res.ok) throw new Error("grid");
         return new Response(res.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
       }),
-      fetch(topologyUrl).then((res) => res.json() as Promise<Countries>),
+      fetch(shapesUrl).then((res) => res.json() as Promise<Shapes>),
     ]);
     const store = new GameStore();
-    store.topology = topology;
+    store.shapes = shapes;
     store.territoryAt = new Uint8Array(grid);
     let tile = 0;
     store.territoryAt.forEach((territory, position) => {

@@ -6,9 +6,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { geoPath } from "d3-geo";
 import isoCountries from "i18n-iso-countries";
-import { feature } from "topojson-client";
+import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
-import { COLS, gridProjection, ROWS } from "../shared/grid.ts";
+import { type Box, COLS, gridProjection, ROWS, SHAPE_PRECISION, type Shapes } from "../shared/grid.ts";
 
 type Countries = Topology<{ countries: GeometryCollection<{ name: string }>; land?: GeometryCollection }>;
 const topology: Countries = JSON.parse(readFileSync("node_modules/world-atlas/countries-50m.json", "utf8"));
@@ -107,8 +107,65 @@ const tiles = [...totals.values()].reduce((a, b) => a + b, 0);
 const missing = codes.filter((code) => !totals.has(code));
 if (missing.length) throw new Error(`Territories without tiles: ${missing}`);
 
+/** Rounds to the shape precision, drops repeated points and stores differences. */
+function encode(line: [number, number][]) {
+  const encoded: number[] = [];
+  let [px, py] = [0, 0];
+  for (const [x, y] of line) {
+    const [qx, qy] = [Math.round(x * SHAPE_PRECISION), Math.round(y * SHAPE_PRECISION)];
+    if (encoded.length && qx === px && qy === py) continue;
+    encoded.push(qx - px, qy - py);
+    [px, py] = [qx, qy];
+  }
+  return encoded;
+}
+
+/** Frames the mainland and nearby islands, not overseas territories. */
+function frame(code: string) {
+  const path = geoPath(projection);
+  const parts = countries.geometries
+    .filter((geometry) => geometry.id === code)
+    .flatMap((geometry) => {
+      const shape = feature(topology, geometry).geometry;
+      if (shape.type === "Polygon") return [shape];
+      if (shape.type !== "MultiPolygon") return [];
+      return shape.coordinates.map((coordinates) => ({ type: "Polygon" as const, coordinates }));
+    })
+    .map((part) => {
+      const [[x0, y0], [x1, y1]] = path.bounds(part);
+      return { part, area: path.area(part), box: { x0, y0, x1, y1 } };
+    })
+    // Shapes cut by the antimeridian would span the whole map.
+    .filter(({ box }) => box.x1 - box.x0 < COLS / 2)
+    .sort((a, b) => b.area - a.area);
+  const main = parts[0]!;
+  const reach = Math.max(main.box.x1 - main.box.x0, main.box.y1 - main.box.y0) * 0.3;
+  const box: Box = { ...main.box };
+  for (const { box: b } of parts) {
+    if (b.x0 < main.box.x0 - reach || b.x1 > main.box.x1 + reach) continue;
+    if (b.y0 < main.box.y0 - reach || b.y1 > main.box.y1 + reach) continue;
+    box.x0 = Math.min(box.x0, b.x0);
+    box.y0 = Math.min(box.y0, b.y0);
+    box.x1 = Math.max(box.x1, b.x1);
+    box.y1 = Math.max(box.y1, b.y1);
+  }
+  const round = (value: number) => Math.round(value * 100) / 100;
+  const [lx, ly] = path.centroid(main.part);
+  return {
+    box: { x0: round(box.x0), y0: round(box.y0), x1: round(box.x1), y1: round(box.y1) },
+    label: [round(lx), round(ly)] as [number, number],
+  };
+}
+
+const shapes: Shapes = { territories: {}, borders: projectedRings(mesh(topology, countries)).map(encode) };
+for (const geometry of countries.geometries) {
+  const code = String(geometry.id);
+  const territory = (shapes.territories[code] ??= { rings: [], ...frame(code) });
+  territory.rings.push(...projectedRings(feature(topology, geometry)).map(encode));
+}
+
 mkdirSync("shared/map", { recursive: true });
 writeFileSync("shared/map/grid.dat", gzipSync(grid, { level: 9 }));
-writeFileSync("shared/map/topology.json", JSON.stringify(topology));
+writeFileSync("shared/map/shapes.json", JSON.stringify(shapes));
 writeFileSync("shared/map/territories.json", `${JSON.stringify({ tiles, codes })}\n`);
 console.log({ tiles, territories: codes.length, ES: totals.get("ES"), AR: totals.get("AR"), RU: totals.get("RU"), AQ: totals.get("AQ"), MC: totals.get("MC") });
