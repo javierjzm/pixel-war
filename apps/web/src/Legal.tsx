@@ -52,7 +52,8 @@ export function Privacy() {
           <p><strong>Responsable:</strong> {owner}. <strong>Contacto:</strong> {contact}.</p>
           <p>Guardamos tu nombre de jugador, tu correo, la bandera que eliges y los movimientos de tu saldo de pintadas. Los usamos para crear tu cuenta, enviarte los enlaces de acceso y hacer funcionar el juego.</p>
           <p>Tu nombre de jugador y tu bandera son públicos en el ranking y en las casillas que pintas. Tu correo no se publica.</p>
-          {config?.shop && <p>Los pagos los gestiona Stripe, que recibe tu correo y los datos de tu tarjeta. Nosotros nunca vemos la tarjeta.</p>}
+          {config?.shop?.card && <p>Los pagos con tarjeta los gestiona Stripe, que recibe tu correo y los datos de tu tarjeta. Nosotros nunca vemos la tarjeta.</p>}
+          {config?.shop?.paypal && <p>Los pagos con PayPal los gestiona PayPal. Le enviamos un identificador interno de tu cuenta y la compra, sin tu correo ni tu nombre de jugador.</p>}
           <p>Para evitar cuentas falsas, al activar tu cuenta guardamos durante unas 24 horas la dirección IP desde la que lo haces. Puede permanecer hasta 14 días más en las copias de seguridad.</p>
           {config?.captcha && <p>Al registrarte, Cloudflare Turnstile comprueba que no eres un robot. Para ello recibe tu IP y datos técnicos de tu navegador.</p>}
           <p>Usamos dos cookies: una mantiene tu sesión y otra, con un número aleatorio, reconoce el navegador durante un año para no repetir el regalo de bienvenida. No usamos cookies de publicidad ni de analítica.</p>
@@ -63,7 +64,8 @@ export function Privacy() {
           <p><strong>Controller:</strong> {owner}. <strong>Contact:</strong> {contact}.</p>
           <p>We store your player name, email, chosen flag and changes to your paint balance. We use them to create your account, email you access links and run the game.</p>
           <p>Your player name and flag are public in the ranking and on the tiles you paint. Your email is never published.</p>
-          {config?.shop && <p>Payments are handled by Stripe, which receives your email and card details. We never see your card.</p>}
+          {config?.shop?.card && <p>Card payments are handled by Stripe, which receives your email and card details. We never see your card.</p>}
+          {config?.shop?.paypal && <p>PayPal payments are handled by PayPal. We send it an internal identifier of your account and the purchase, without your email or player name.</p>}
           <p>To prevent fake accounts, when you activate yours we keep the IP address you do it from for about 24 hours. It may stay in backups for up to 14 more days.</p>
           {config?.captcha && <p>When you sign up, Cloudflare Turnstile checks that you are not a robot. To do so it receives your IP and technical data about your browser.</p>}
           <p>We use two cookies: one keeps you logged in and the other, a random number, recognises the browser for a year so the welcome gift is not repeated. We use no advertising or analytics cookies.</p>

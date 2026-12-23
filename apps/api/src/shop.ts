@@ -9,7 +9,7 @@ import { HttpError } from "./errors.ts";
 export type StripeOptions = { secretKey: string; webhookSecret: string };
 type Options = { db: Db; accounts: Accounts; assertStarted: () => void; publicUrl: string; stripe: StripeOptions };
 
-const checkoutBody = z.object({
+export const checkoutBody = z.object({
   quantity: z.number().int().min(MIN_PURCHASE).max(MAX_PURCHASE),
   locale: z.enum(["es", "en"]).default("es"),
 });

@@ -219,6 +219,8 @@ footer { margin-top: 24px; padding-block: 14px 24px; font-size: 13px; color: var
 .after b, .total b { margin-left: auto; font: 16px var(--mono); color: var(--lime); }
 .total { font-size: 17px; font-weight: 700; }
 .total b { font-size: 34px; color: var(--text); }
+.methods { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 14px; }
+.methods button { flex: 1 1 200px; margin: 0; padding: 15px; font-size: 17px; }
 .reward { font-size: 19px; font-weight: 700; }
 .reward b { margin-right: 14px; font: 700 92px/1.05 var(--display); color: var(--lime); }
 .wait { margin-top: 20px; padding: 13px; background: var(--field); border: 1px solid var(--line); border-radius: 8px; }

@@ -5,9 +5,11 @@ import { Flag } from "./flags.tsx";
 import { formatEuros, formatNumber, type Key, useT } from "./i18n.ts";
 import { CartIcon, CheckIcon, PixelsIcon } from "./icons.tsx";
 import { Modal } from "./Modal.tsx";
+import { useSession } from "./session.ts";
 
 export function Shop({ me, onClose }: { me: Profile; onClose: () => void }) {
   const { t, locale } = useT();
+  const { config } = useSession();
   const [quantity, setQuantity] = useState<number>(PACKS[1]);
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,11 +17,11 @@ export function Shop({ me, onClose }: { me: Profile; onClose: () => void }) {
   const valid = Number.isInteger(quantity) && quantity >= MIN_PURCHASE && quantity <= MAX_PURCHASE;
   const euros = (paints: number) => formatEuros(paints * PAINT_PRICE_CENTS, locale);
 
-  async function pay() {
+  async function pay(method: "paypal" | "checkout") {
     setBusy(true);
     setError(null);
     try {
-      const { url } = await api<{ url: string }>("/shop/checkout", { quantity, locale });
+      const { url } = await api<{ url: string }>(`/shop/${method}`, { quantity, locale });
       location.assign(url);
     } catch (e) {
       setError(e instanceof ApiError ? e.key : "err_error");
@@ -73,7 +75,10 @@ export function Shop({ me, onClose }: { me: Profile; onClose: () => void }) {
       <p className="after"><Flag code={me.country} />{t("balanceAfter")}<b>{valid ? `${me.balance} + ${quantity} = ${me.balance + quantity}` : "—"}</b></p>
       <p className="total">{t("total")}<b>{valid ? euros(quantity) : "—"}</b></p>
       {error && <p className="error" role="alert">{t(error)}</p>}
-      <button type="button" className="primary" disabled={!valid || busy} onClick={pay}>{t("pay")}</button>
+      <div className="methods">
+        {config?.shop?.paypal && <button type="button" className="primary" disabled={!valid || busy} onClick={() => pay("paypal")}>{t("payPaypal")}</button>}
+        {config?.shop?.card && <button type="button" className={config.shop.paypal ? "secondary" : "primary"} disabled={!valid || busy} onClick={() => pay("checkout")}>{t("payCard")}</button>}
+      </div>
       <p className="muted small center">{t("payNote")}</p>
     </Modal>
   );

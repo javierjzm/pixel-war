@@ -1,5 +1,5 @@
 import { buildApp } from "./app.ts";
-import { adOptions, captchaOptions, loadConfig, stripeOptions } from "./config.ts";
+import { adOptions, captchaOptions, loadConfig, paypalOptions, stripeOptions } from "./config.ts";
 import { createDb } from "./db.ts";
 import { createMailer } from "./mail.ts";
 
@@ -11,6 +11,7 @@ const app = await buildApp({
   publicUrl: config.PUBLIC_URL,
   startsAt: config.GAME_START,
   stripe: stripeOptions(config),
+  paypal: paypalOptions(config),
   ads: adOptions(config),
   captcha: captchaOptions(config),
   giftsPerNetwork: config.GIFTS_PER_NETWORK,

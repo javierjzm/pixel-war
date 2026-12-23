@@ -13,6 +13,7 @@ import { HttpError } from "./errors.ts";
 import { registerGame } from "./game.ts";
 import { Prisma } from "./generated/prisma/client.ts";
 import type { Locale, SendLink } from "./mail.ts";
+import { type PayPalOptions, registerPayPal } from "./paypal.ts";
 import { registerShop, type StripeOptions } from "./shop.ts";
 
 const HOUR = 3_600_000;
@@ -46,6 +47,7 @@ type Options = {
   publicUrl: string;
   startsAt: Date;
   stripe?: StripeOptions | null;
+  paypal?: PayPalOptions | null;
   ads?: AdOptions | null;
   captcha?: CaptchaOptions | null;
   /** Accounts per network and day that receive the free paints. */
@@ -55,7 +57,7 @@ type Options = {
 };
 
 export async function buildApp(options: Options) {
-  const { db, sendLink, publicUrl, startsAt, stripe = null, ads = null, captcha = null } = options;
+  const { db, sendLink, publicUrl, startsAt, stripe = null, paypal = null, ads = null, captcha = null } = options;
   const { giftsPerNetwork = 4, logger = false, rateLimits = true } = options;
   const accounts = createAccounts(db);
   const assertStarted = () => {
@@ -141,7 +143,7 @@ export async function buildApp(options: Options) {
   app.get("/api/config", async (): Promise<PublicConfig> => ({
     startsAt: startsAt.toISOString(),
     now: new Date().toISOString(),
-    shop: stripe !== null,
+    shop: stripe || paypal ? { paypal: paypal !== null, card: stripe !== null } : null,
     ads: ads && { dailyLimit: ads.dailyLimit },
     captcha: captcha && captcha.siteKey,
   }));
@@ -234,6 +236,7 @@ export async function buildApp(options: Options) {
   await registerGame(app, { db, accounts, assertStarted });
   if (ads) registerAds(app, { db, accounts, assertStarted, ads });
   if (stripe) await registerShop(app, { db, accounts, assertStarted, publicUrl, stripe });
+  if (paypal) await registerPayPal(app, { db, accounts, assertStarted, publicUrl, paypal });
 
   return app;
 }

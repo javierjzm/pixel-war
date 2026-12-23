@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, before, beforeEach, test } from "node:test";
+import { after, before, beforeEach, test, type TestContext } from "node:test";
 import { gunzipSync } from "node:zlib";
 import Stripe from "stripe";
 import WebSocket from "ws";
@@ -14,8 +14,9 @@ assert.match(url, /\/pixelwar_test(\?|$)/);
 
 const db = createDb(url);
 const stripe = { secretKey: "test", webhookSecret: "whsec_test" };
+const paypal = { api: "https://api.paypal.test", clientId: "id", secret: "secret" };
 const ads = { videoUrl: "/ads/test.mp4", linkUrl: null, seconds: 15, dailyLimit: 2 };
-const base = { db, publicUrl: "http://localhost", rateLimits: false, sendLink: async () => {}, stripe, ads };
+const base = { db, publicUrl: "http://localhost", rateLimits: false, sendLink: async () => {}, stripe, paypal, ads };
 const app = await buildApp({ ...base, startsAt: new Date(0) });
 const flag = (code: string) => COUNTRY_CODES.indexOf(code) + 1;
 
@@ -182,4 +183,97 @@ test("stripe webhook: signed, paid and credited once", async () => {
   await Promise.all([send("paid"), send("paid"), send("paid")]);
   assert.equal(await balanceOf(ana.id), 52);
   assert.equal((await post("/api/shop/checkout", { quantity: 5 }, ana.session)).json().field, "quantity");
+});
+
+/** Stands in for PayPal's API, with the response shapes of its published specification. */
+function fakePayPal(t: TestContext) {
+  type Order = { status: string; custom_id: string; amount: { currency_code: string; value: string }; captures: object[] };
+  const orders = new Map<string, Order>();
+  const state = { orders, captureStatus: "COMPLETED", decline: false, charges: 0 };
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit = {}) => {
+    const path = new URL(url).pathname;
+    if (path === "/v1/oauth2/token") return Response.json({ access_token: "t", expires_in: 3600 });
+    if (path === "/v2/checkout/orders") {
+      const [unit] = JSON.parse(String(init.body)).purchase_units;
+      const id = `ORDER${orders.size + 1}`;
+      orders.set(id, { status: "PAYER_ACTION_REQUIRED", ...unit, captures: [] });
+      return Response.json({ id, links: [{ rel: "payer-action", href: `https://paypal.test/checkoutnow?token=${id}` }] });
+    }
+    const [, id, action] = /^\/v2\/checkout\/orders\/(\w+)(\/capture)?$/.exec(path)!;
+    const order = orders.get(id!);
+    if (!order) return Response.json({}, { status: 404 });
+    if (action) {
+      if (state.decline || order.status !== "APPROVED") return Response.json({}, { status: 422 });
+      state.charges++;
+      order.status = "COMPLETED";
+      order.captures = [{ id: `CAP${id}`, status: state.captureStatus, amount: order.amount }];
+      return Response.json({ id }, { status: 201 });
+    }
+    const { status, custom_id, amount, captures } = order;
+    const payments = captures.length ? { payments: { captures } } : {};
+    return Response.json({ id, status, purchase_units: [{ custom_id, amount, ...payments }] });
+  });
+  return state;
+}
+
+test("paypal: charged and credited once, whoever arrives first", async (t) => {
+  const paypal = fakePayPal(t);
+  const ana = await player("ana", "ES", 2);
+  const { url } = (await post("/api/shop/paypal", { quantity: 10 }, ana.session)).json();
+  assert.equal(url, "https://paypal.test/checkoutnow?token=ORDER1");
+  const order = paypal.orders.get("ORDER1")!;
+  assert.deepEqual(order.amount, { currency_code: "EUR", value: "1.00" });
+
+  const back = () => post("/api/shop/paypal/capture", { orderId: "ORDER1" }, ana.session);
+  const hook = (event_type: string, resource: object) =>
+    app.inject({ method: "POST", url: "/api/shop/paypal/webhook", payload: { event_type, resource } });
+  // Not approved yet: nothing is charged, and a forged notice changes nothing.
+  assert.equal((await back()).json().status, "pending");
+  await hook("PAYMENT.CAPTURE.COMPLETED", { id: "X", supplementary_data: { related_ids: { order_id: "ORDER1" } } });
+  assert.equal(await balanceOf(ana.id), 2);
+
+  order.status = "APPROVED";
+  const results = await Promise.all([back(), hook("CHECKOUT.ORDER.APPROVED", { id: "ORDER1" }), back()]);
+  assert.deepEqual(results.map((r) => r.statusCode), [200, 200, 200]);
+  assert.equal(paypal.charges, 1);
+  assert.equal((await back()).json().status, "completed");
+  assert.equal(await balanceOf(ana.id), 12);
+  assert.equal((await post("/api/shop/paypal", { quantity: 5 }, ana.session)).json().field, "quantity");
+  assert.equal((await post("/api/shop/paypal/capture", { orderId: "NOPE" }, ana.session)).statusCode, 404);
+});
+
+test("paypal: declined, pending or altered payments give nothing", async (t) => {
+  const paypal = fakePayPal(t);
+  const ana = await player("ana", "ES", 0);
+  const buy = async () => {
+    const { url } = (await post("/api/shop/paypal", { quantity: 25 }, ana.session)).json();
+    const id = new URL(url).searchParams.get("token")!;
+    paypal.orders.get(id)!.status = "APPROVED";
+    return { id, order: paypal.orders.get(id)! };
+  };
+  const capture = (orderId: string) => post("/api/shop/paypal/capture", { orderId }, ana.session);
+
+  paypal.decline = true;
+  assert.equal((await capture((await buy()).id)).json().status, "declined");
+  paypal.decline = false;
+  paypal.captureStatus = "PENDING";
+  const slow = await buy();
+  assert.equal((await capture(slow.id)).json().status, "pending");
+  assert.equal(await balanceOf(ana.id), 0);
+  paypal.captureStatus = "COMPLETED";
+  const cheap = await buy();
+  cheap.order.amount.value = "0.01";
+  assert.equal((await capture(cheap.id)).statusCode, 500);
+  assert.equal(await balanceOf(ana.id), 0);
+  // The pending one clears later and PayPal tells us.
+  Object.assign(slow.order.captures[0]!, { status: "COMPLETED" });
+  await app.inject({
+    method: "POST",
+    url: "/api/shop/paypal/webhook",
+    payload: {
+      event_type: "PAYMENT.CAPTURE.COMPLETED",
+      resource: { id: "CAP", supplementary_data: { related_ids: { order_id: slow.id } } },
+    },
+  });
+  assert.equal(await balanceOf(ana.id), 25);
 });

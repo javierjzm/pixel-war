@@ -18,6 +18,9 @@ const schema = z.object({
     .refine((date) => !Number.isNaN(date.getTime()), "invalid date"),
   STRIPE_SECRET_KEY: optional,
   STRIPE_WEBHOOK_SECRET: optional,
+  PAYPAL_CLIENT_ID: optional,
+  PAYPAL_CLIENT_SECRET: optional,
+  PAYPAL_API: z.preprocess((value) => value || undefined, z.url().default("https://api-m.paypal.com")),
   AD_VIDEO_URL: optional,
   AD_LINK_URL: optional,
   AD_SECONDS: integer(15, 5, 120),
@@ -33,6 +36,11 @@ export const loadConfig = (): Config => schema.parse(process.env);
 export const stripeOptions = (config: Config) =>
   config.STRIPE_SECRET_KEY && config.STRIPE_WEBHOOK_SECRET
     ? { secretKey: config.STRIPE_SECRET_KEY, webhookSecret: config.STRIPE_WEBHOOK_SECRET }
+    : null;
+
+export const paypalOptions = (config: Config) =>
+  config.PAYPAL_CLIENT_ID && config.PAYPAL_CLIENT_SECRET
+    ? { api: config.PAYPAL_API, clientId: config.PAYPAL_CLIENT_ID, secret: config.PAYPAL_CLIENT_SECRET }
     : null;
 
 export const captchaOptions = (config: Config) =>

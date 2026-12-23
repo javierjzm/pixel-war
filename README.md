@@ -35,6 +35,8 @@ Las banderas del mapa se empaquetan con `npm run build:flags` (repetir al añadi
 
 Se activan al rellenar sus variables en `.env` (ver `.env.example`). Vacías, sus botones no aparecen.
 
+PayPal conviene con la tarifa de micropagos (se solicita a PayPal). Para probarlo sin dinero real: credenciales de sandbox y `PAYPAL_API=https://api-m.sandbox.paypal.com`.
+
 ## Multicuentas
 
 - Un correo real, una cuenta: se ignoran los alias (`ana+1@`, puntos de Gmail) y se rechazan los correos temporales (`npm run update:disposable` actualiza la lista).

@@ -139,6 +139,24 @@ function MapPage({ store }: { store: GameStore }) {
   }, [country, store]);
   useEffect(() => view.current?.selectTile(tile ?? -1), [tile]);
 
+  // Back from PayPal: the buyer has approved the payment and this charges it.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("pago") !== "paypal") return;
+    history.replaceState(null, "", location.pathname);
+    setNotice(t("payPending"));
+    api<{ status: string; paints: number; profile: Profile }>("/shop/paypal/capture", { orderId: params.get("token") }).then(
+      ({ status, paints, profile }) => {
+        setMe(profile);
+        if (status === "declined") {
+          setNotice(null);
+          setError("err_payment_declined");
+        } else setNotice(status === "completed" ? t("payDone").replace("{n}", String(paints)) : t("paySlow"));
+      },
+      () => setNotice(t("paySlow")),
+    );
+  }, []);
+
   // Back from Stripe: the webhook adds the paints, normally within seconds.
   useEffect(() => {
     if (new URLSearchParams(location.search).get("pago") !== "ok") return;

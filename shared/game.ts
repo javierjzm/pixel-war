@@ -10,7 +10,8 @@ export const AD_COOLDOWN_SECONDS = 300;
 export type PublicConfig = {
   startsAt: string;
   now: string;
-  shop: boolean;
+  /** Payment methods on offer, or null when nothing is for sale. */
+  shop: { paypal: boolean; card: boolean } | null;
   ads: { dailyLimit: number } | null;
   /** Turnstile site key, or null when sign-up has no captcha. */
   captcha: string | null;
