@@ -21,7 +21,7 @@ const schema = z.object({
   AD_VIDEO_URL: optional,
   AD_LINK_URL: optional,
   AD_SECONDS: integer(15, 5, 120),
-  AD_DAILY_LIMIT: integer(10, 1, 100),
+  AD_DAILY_LIMIT: integer(15, 1, 100),
   TURNSTILE_SITE_KEY: optional,
   TURNSTILE_SECRET_KEY: optional,
   GIFTS_PER_NETWORK: integer(4, 1, 10_000),

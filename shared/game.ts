@@ -4,7 +4,7 @@ export const PAINT_PRICE_CENTS = 10;
 export const PACKS = [25, 50, 100] as const;
 export const MIN_PURCHASE = 10;
 export const MAX_PURCHASE = 1000;
-export const AD_REWARD = 5;
+export const AD_REWARD = 1;
 export const AD_COOLDOWN_SECONDS = 300;
 
 export type PublicConfig = {

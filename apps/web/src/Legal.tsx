@@ -20,7 +20,7 @@ export function Rules() {
           <li>Una cuenta por persona. Las pintadas gratis se dan una vez por navegador y a un número limitado de cuentas al día por conexión.</li>
           <li>Todas las casillas cubren la misma superficie: 20 × 20 km.</li>
           <li>El ranking cuenta las casillas que cada bandera controla en este momento.</li>
-          {config?.ads && <li>Cada anuncio completo da 5 pintadas. Hay que esperar 5 minutos entre anuncios, con un máximo de {config.ads.dailyLimit} cada 24 horas.</li>}
+          {config?.ads && <li>Cada anuncio completo da 1 pintada. Hay que esperar 5 minutos entre anuncios, con un máximo de {config.ads.dailyLimit} cada 24 horas.</li>}
           {config?.shop && <li>También puedes comprar pintadas a 0,10 € cada una.</li>}
         </ul>
       ) : (
@@ -32,7 +32,7 @@ export function Rules() {
           <li>One account per person. Free paints are given once per browser and to a limited number of accounts per connection each day.</li>
           <li>Every tile covers the same area: 20 × 20 km.</li>
           <li>The ranking counts the tiles each flag controls right now.</li>
-          {config?.ads && <li>Each completed ad gives 5 paints. You must wait 5 minutes between ads, up to {config.ads.dailyLimit} every 24 hours.</li>}
+          {config?.ads && <li>Each completed ad gives 1 paint. You must wait 5 minutes between ads, up to {config.ads.dailyLimit} every 24 hours.</li>}
           {config?.shop && <li>You can also buy paints at €0.10 each.</li>}
         </ul>
       )}

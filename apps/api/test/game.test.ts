@@ -145,7 +145,7 @@ test("ads: minimum time, single reward, cooldown and daily cap", async () => {
   await watched(id);
   const results = await Promise.all([1, 2, 3].map(() => post("/api/ads/complete", { id }, ana.session)));
   assert.equal(results.filter((r) => r.statusCode === 200).length, 1);
-  assert.equal(await balanceOf(ana.id), 5);
+  assert.equal(await balanceOf(ana.id), 1);
   assert.equal((await post("/api/ads/start", undefined, ana.session)).json().error, "ad_wait");
 
   await cooled();
@@ -154,7 +154,7 @@ test("ads: minimum time, single reward, cooldown and daily cap", async () => {
   assert.equal((await post("/api/ads/complete", { id: second.id }, ana.session)).json().ads.left, 0);
   await cooled();
   assert.equal((await post("/api/ads/start", undefined, ana.session)).statusCode, 429);
-  assert.equal(await balanceOf(ana.id), 10);
+  assert.equal(await balanceOf(ana.id), 2);
 });
 
 test("stripe webhook: signed, paid and credited once", async () => {
