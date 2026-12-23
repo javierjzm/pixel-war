@@ -26,7 +26,8 @@ export async function api<T = unknown>(path: string, body?: object): Promise<T> 
   return data as T;
 }
 
-export async function fetchMe(): Promise<Profile | null> {
-  const res = await fetch("/api/me");
-  return res.ok ? res.json() : null;
+export async function get<T>(path: string): Promise<T> {
+  const res = await fetch(`/api${path}`);
+  if (!res.ok) throw new ApiError((await res.json().catch(() => null))?.error ?? "error");
+  return res.json();
 }

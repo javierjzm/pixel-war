@@ -22,6 +22,13 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:?set it in .env}
       SMTP_URL: ${SMTP_URL:?set it in .env}
       MAIL_FROM: ${MAIL_FROM:?set it in .env}
+      GAME_START: ${GAME_START:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      AD_VIDEO_URL: ${AD_VIDEO_URL:-}
+      AD_LINK_URL: ${AD_LINK_URL:-}
+      AD_SECONDS: ${AD_SECONDS:-}
+      AD_DAILY_LIMIT: ${AD_DAILY_LIMIT:-}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 10s
@@ -40,7 +47,25 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
-    volumes: ["caddy:/data"]
+    volumes: ["caddy:/data", "./ads:/srv/ads:ro"]
+
+  backup:
+    build: { context: ., target: backup }
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGHOST: db
+      PGUSER: pixelwar
+      PGDATABASE: pixelwar
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      RCLONE_CONFIG_OFFSITE_TYPE: s3
+      RCLONE_CONFIG_OFFSITE_PROVIDER: Other
+      RCLONE_CONFIG_OFFSITE_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${BACKUP_S3_KEY:-}
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET:-}
+    volumes: ["./backups:/backups"]
 
 volumes:
   db:

@@ -1,25 +1,11 @@
-import { flagUrl } from "./flags.tsx";
-
-async function loadFlag(code: string) {
-  // Firefox cannot draw an SVG without explicit dimensions.
-  const svg = (await (await fetch(flagUrl(code))).text()).replace("<svg", '<svg width="840" height="630"');
-  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    return img;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
+import { loadFlag } from "./flags.tsx";
 
 type Copy = { intro: string; country: string; username: string; footer: string };
 
 /** 1080x1920 story card with the player's flag rendered as map tiles. */
 export async function createStory(code: string, copy: Copy): Promise<File> {
   const [flag] = await Promise.all([
-    loadFlag(code),
+    loadFlag(code, 840),
     document.fonts.load('600 100px "Barlow Condensed"'),
     document.fonts.load('700 100px "Barlow Condensed"'),
     document.fonts.load('500 40px "Inter"'),

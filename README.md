@@ -8,12 +8,13 @@ React + Vite (`apps/web`), Fastify + Prisma (`apps/api`), PostgreSQL, Caddy. Dis
 npm install
 npm run generate -w api
 npm run dev:services          # Postgres en :5433, Mailpit en http://localhost:8025
-cd apps/api && node --env-file=../../.env.dev ../../node_modules/prisma/build/index.js migrate deploy && cd ../..
+npm run migrate:dev -w api
+npm run seed                  # opcional: mapa de demostración
 npm run dev:api               # terminal 1
 npm run dev:web               # terminal 2, http://localhost:5173
 ```
 
-Tests: aplica las migraciones igual con `.env.test` y ejecuta `npm test`. Tipos: `npm run typecheck`.
+Tests: `npm run migrate:test -w api` y `npm test`. Tipos: `npm run typecheck`.
 
 ## Servidor
 
@@ -23,3 +24,22 @@ Después, cada despliegue es `./deploy.sh`: hace `git pull`, construye, migra y 
 - Cloudflare en modo SSL **Full (strict)**. Caddy obtiene el certificado solo.
 - En el firewall de Hetzner, abrir 22, 80 y 443. Limitar 80 y 443 a las IP de Cloudflare.
 - Hetzner bloquea por defecto los puertos 25 y 465 de salida: usar SMTP por el 587.
+
+## Mapa
+
+`shared/map` se genera con `npm run build:map`: proyección Equal Earth, casillas de 20 × 20 km de igual superficie.
+**No lo regeneres con la partida empezada**: cambia la numeración de las casillas. Por lo mismo, en `shared/countries.ts` solo se añaden países al final.
+
+## Pagos y anuncios
+
+Se activan al rellenar sus variables en `.env` (ver `.env.example`). Vacías, sus botones no aparecen.
+
+## Backups
+
+El servicio `backup` guarda una copia en `./backups` al arrancar y cada 24 h, durante 14 días. Con `BACKUP_REMOTE` la sube también fuera.
+
+```sh
+docker compose stop api
+docker compose exec -T db pg_restore -U pixelwar -d pixelwar --clean --if-exists < backups/FICHERO.dump
+docker compose start api
+```

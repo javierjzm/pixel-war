@@ -4,21 +4,22 @@ import { api, ApiError, type Profile } from "./api.ts";
 import { Flag } from "./flags.tsx";
 import { countryName, type Key, useT } from "./i18n.ts";
 import { CheckIcon, ShareIcon } from "./icons.tsx";
+import { Link } from "./router.tsx";
+import { useSession } from "./session.ts";
 import { createStory, shareStory } from "./share.ts";
 
 export type View = "register" | "login" | "activate" | "profile";
 type Props = {
   view: View;
   setView: (view: View) => void;
-  me: Profile | null;
-  setMe: (me: Profile | null) => void;
   token: string | null;
 };
 
 const region = new Intl.Locale(navigator.language).region ?? "";
 const defaultCountry = COUNTRY_CODES.includes(region) ? region : "ES";
 
-export function Enlist({ view, setView, me, setMe, token }: Props) {
+export function Enlist({ view, setView, token }: Props) {
+  const { me, setMe, started } = useSession();
   const { t, locale } = useT();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -82,8 +83,9 @@ export function Enlist({ view, setView, me, setMe, token }: Props) {
       <>
         <h2>{t("welcome")}</h2>
         <p className="player"><Flag code={me.country} /><span><small>{t("yourFlag")}: {countryName(me.country, locale)}</small><strong>{me.username}</strong></span></p>
-        <p className="balance"><b>{me.balance}</b> {t("balance")}</p>
-        <p className="muted">{t("giftNote")}</p>
+        <p className="balance"><b>{me.balance}</b> {t(started ? "balanceLive" : "balance")}</p>
+        <p className="muted">{t(started ? "giftNoteLive" : "giftNote")}</p>
+        {started && <Link className="primary button" href="/mapa">{t("enterMap")}</Link>}
       </>
     );
   } else if (view === "activate") {
@@ -120,7 +122,7 @@ export function Enlist({ view, setView, me, setMe, token }: Props) {
       <form onSubmit={submit}>
         <h2>{t("enlist")}</h2>
         <p className="gift">{t("gift")}</p>
-        <p className="muted">{t("giftNote")}</p>
+        <p className="muted">{t(started ? "giftNoteLive" : "giftNote")}</p>
         <hr />
         <label>
           {t("username")}
@@ -146,13 +148,14 @@ export function Enlist({ view, setView, me, setMe, token }: Props) {
   return (
     <aside className="enlist panel" id="alistate">
       {content}
-      <ShareBox me={me} setMe={setMe} />
-      <nav className="legal"><a href="/privacidad">{t("privacy")}</a><a href="/reglas">{t("rules")}</a></nav>
+      <ShareBox />
+      <nav className="legal"><Link href="/privacidad">{t("privacy")}</Link><Link href="/reglas">{t("rules")}</Link></nav>
     </aside>
   );
 }
 
-function ShareBox({ me, setMe }: Pick<Props, "me" | "setMe">) {
+function ShareBox() {
+  const { me, setMe, started } = useSession();
   const { t, locale } = useT();
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<Key | null>(null);
@@ -168,7 +171,7 @@ function ShareBox({ me, setMe }: Pick<Props, "me" | "setMe">) {
       intro: t("shareImage1"),
       country: countryName(country, locale),
       username,
-      footer: t("shareImage2"),
+      footer: t(started ? "shareImageLive" : "shareImage2"),
     }).then(
       (story) => current && setFile(story),
       () => current && setError("err_error"),
@@ -176,7 +179,7 @@ function ShareBox({ me, setMe }: Pick<Props, "me" | "setMe">) {
     return () => {
       current = false;
     };
-  }, [username, country, locale]);
+  }, [username, country, locale, started]);
 
   async function share() {
     if (!file) return;

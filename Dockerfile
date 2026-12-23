@@ -27,3 +27,8 @@ CMD ["sh", "-c", "npx prisma migrate deploy && exec node src/server.ts"]
 FROM caddy:2-alpine AS web
 COPY docker/Caddyfile /etc/caddy/Caddyfile
 COPY --from=web-build /app/apps/web/dist /srv
+
+FROM postgres:17-alpine AS backup
+RUN apk add --no-cache rclone
+COPY docker/backup.sh /usr/local/bin/backup.sh
+ENTRYPOINT ["sh", "/usr/local/bin/backup.sh"]

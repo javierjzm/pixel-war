@@ -1,12 +1,18 @@
-import { useEffect, useState } from "react";
-import { api, fetchMe, type Profile } from "./api.ts";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { DEFAULT_START, type PublicConfig } from "../../../shared/game.ts";
+import { api, get, type Profile } from "./api.ts";
 import { Countdown } from "./Countdown.tsx";
 import { Enlist, type View } from "./Enlist.tsx";
 import { Flag } from "./flags.tsx";
 import { Globe } from "./Globe.tsx";
 import { dictionaries, type Key, type Locale, LocaleContext } from "./i18n.ts";
+import { PixelsIcon } from "./icons.tsx";
 import { Privacy, Rules } from "./Legal.tsx";
+import { Link, navigate, usePath } from "./router.tsx";
+import { type Session, SessionContext } from "./session.ts";
 import { WorldMap } from "./WorldMap.tsx";
+
+const Game = lazy(() => import("./Game.tsx"));
 
 const readToken = () => new URLSearchParams(location.hash.slice(1)).get("entrar");
 const initialLocale = (): Locale => {
@@ -14,12 +20,18 @@ const initialLocale = (): Locale => {
   if (saved === "es" || saved === "en") return saved;
   return /^(es|ca|gl|eu)\b/.test(navigator.language) ? "es" : "en";
 };
+const scrollToForm = (behavior: ScrollBehavior) =>
+  document.getElementById("alistate")?.scrollIntoView({ behavior, block: "center" });
 
 export function App() {
+  const path = usePath();
   const [locale, setLocale] = useState(initialLocale);
   const [token, setToken] = useState(readToken);
   const [view, setView] = useState<View>(token ? "activate" : "register");
   const [me, setMe] = useState<Profile | null>(null);
+  const [config, setConfig] = useState<PublicConfig | null>(null);
+  const [started, setStarted] = useState(false);
+  const startsAt = Date.parse(config?.startsAt ?? DEFAULT_START);
   const t = (key: Key) => dictionaries[locale][key];
 
   useEffect(() => {
@@ -28,14 +40,14 @@ export function App() {
   }, [locale]);
 
   useEffect(() => {
-    fetchMe().then(
+    get<Profile>("/me").then(
       (profile) => {
-        if (!profile) return;
         setMe(profile);
-        setView((v) => (v === "activate" ? v : "profile"));
+        setView((current) => (current === "activate" ? current : "profile"));
       },
-      () => {}, // Offline or API restarting: stay logged out.
+      () => {}, // Logged out, or the API is restarting.
     );
+    get<PublicConfig>("/config").then(setConfig, () => {});
     const onHash = () => {
       const next = readToken();
       if (!next) return;
@@ -46,13 +58,24 @@ export function App() {
     return () => removeEventListener("hashchange", onHash);
   }, []);
 
+  // Opens the game at the exact moment, by the server's clock, without a reload.
   useEffect(() => {
-    if (view === "activate") document.getElementById("alistate")?.scrollIntoView({ block: "center" });
+    if (!config) return;
+    const offset = Date.parse(config.now) - Date.now();
+    const check = () => setStarted(Date.now() + offset >= startsAt);
+    check();
+    const id = setInterval(check, 1000);
+    return () => clearInterval(id);
+  }, [config]);
+
+  useEffect(() => {
+    if (view === "activate") scrollToForm("auto");
   }, [view]);
 
   const show = (next: View) => {
     setView(next);
-    document.getElementById("alistate")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    navigate("/");
+    requestAnimationFrame(() => scrollToForm("smooth"));
   };
   const logout = async () => {
     await api("/logout").catch(() => {});
@@ -60,42 +83,71 @@ export function App() {
     setView("register");
   };
 
-  const page = location.pathname;
-  const home = page !== "/privacidad" && page !== "/reglas";
+  const session: Session = { me, setMe, config, started, startsAt };
+  const onMap = path === "/mapa" || path.startsWith("/mapa/");
+  const link = (href: string, key: Key, current: boolean) => (
+    <Link href={href} aria-current={current ? "page" : undefined}>{t(key)}</Link>
+  );
+
+  let page;
+  if (onMap || path === "/ranking") {
+    page = <Suspense fallback={<main className="message"><p role="status">{t("loading")}</p></main>}><Game /></Suspense>;
+  } else if (path === "/reglas") page = <main><Rules /></main>;
+  else if (path === "/privacidad") page = <main><Privacy /></main>;
+  else {
+    page = (
+      <main className="home">
+        <section className="hero">
+          <Globe />
+          <p className="eyebrow">{t(started ? "live" : "open")}</p>
+          <h1>{t("title1")} <em>{t("title2")}</em></h1>
+          <p className="subtitle">{t("subtitle")}</p>
+          {started ? (
+            <Link className="primary button enter" href="/mapa">{t("enterMap")}</Link>
+          ) : (
+            <><p className="muted">{t("start")}</p><Countdown to={startsAt} /></>
+          )}
+        </section>
+        <Enlist view={view} setView={setView} token={token} />
+        <WorldMap />
+      </main>
+    );
+  }
 
   return (
     <LocaleContext value={locale}>
-      <header className="top">
-        <a className="brand" href="/"><img src="/favicon.svg" alt="" width={36} height={36} />PIXEL WORLD WAR I</a>
-        <nav>
-          {home && <a className="wide" href="#mapa">{t("map")}</a>}
-          {home && !me && <button type="button" className="link" onClick={() => show("login")}>{t("login")}</button>}
-          {home && !me && <button type="button" className="primary wide" onClick={() => show("register")}>{t("enlist")}</button>}
-          {me && <span className="chip wide"><Flag code={me.country} />{me.username}</span>}
-          {home && me && <button type="button" className="link" onClick={logout}>{t("logout")}</button>}
-          <select className="lang" aria-label={t("language")} value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>
-            <option value="es">ES</option>
-            <option value="en">EN</option>
-          </select>
-        </nav>
-      </header>
-      {home ? (
-        <main className="home">
-          <section className="hero">
-            <Globe />
-            <p className="eyebrow">{t("open")}</p>
-            <h1>{t("title1")} <em>{t("title2")}</em></h1>
-            <p className="subtitle">{t("subtitle")}</p>
-            <p className="muted">{t("start")}</p>
-            <Countdown />
-          </section>
-          <Enlist view={view} setView={setView} me={me} setMe={setMe} token={token} />
-          <WorldMap />
-        </main>
-      ) : (
-        <main>{page === "/reglas" ? <Rules /> : <Privacy />}</main>
-      )}
-      <footer>Pixel World War I</footer>
+      <SessionContext value={session}>
+        <header className="top">
+          <Link className="brand" href="/"><img src="/favicon.svg" alt="" width={36} height={36} />PIXEL WORLD WAR I</Link>
+          <nav className="pages">
+            {link("/mapa", "map", onMap)}
+            {link("/ranking", "ranking", path === "/ranking")}
+            {link("/reglas", "howTo", path === "/reglas")}
+          </nav>
+          <div className="tools">
+            {me ? (
+              <>
+                <span className="balance-chip" title={t("paints")}><PixelsIcon />{me.balance}<span>{t(me.balance === 1 ? "paint" : "paints")}</span></span>
+                <details className="account">
+                  <summary aria-label={t("account")}><Flag code={me.country} /><span>{me.username}</span></summary>
+                  <div className="panel"><Link href="/">{t("account")}</Link><button type="button" className="link" onClick={logout}>{t("logout")}</button></div>
+                </details>
+              </>
+            ) : (
+              <>
+                <button type="button" className="link" onClick={() => show("login")}>{t("login")}</button>
+                <button type="button" className="primary wide" onClick={() => show("register")}>{t("enlist")}</button>
+              </>
+            )}
+            <select className="lang" name="locale" aria-label={t("language")} value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>
+              <option value="es">ES</option>
+              <option value="en">EN</option>
+            </select>
+          </div>
+        </header>
+        {page}
+        <footer>Pixel World War I</footer>
+      </SessionContext>
     </LocaleContext>
   );
 }

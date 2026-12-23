@@ -2,13 +2,25 @@
   "name": "pixel-world-war",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18" },
-  "workspaces": ["apps/*"],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev:services": "docker compose --env-file .env.dev -f compose.yaml -f compose.dev.yaml up -d db mailpit",
     "dev:api": "npm run dev -w api",
     "dev:web": "npm run dev -w web",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test -w api"
+    "test": "npm test -w api",
+    "build:map": "node scripts/build-map.ts",
+    "seed": "npm run seed -w api"
+  },
+  "devDependencies": {
+    "d3-geo": "^3.1.2",
+    "i18n-iso-countries": "^7.14.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   }
 }

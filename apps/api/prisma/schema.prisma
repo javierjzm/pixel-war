@@ -22,6 +22,9 @@ model User {
   tokens      LoginToken[]
   sessions    Session[]
   ledger      LedgerEntry[]
+  cells       Cell[]
+  paints      Paint[]
+  adViews     AdView[]
 }
 
 /// Single-use email link. Only the SHA-256 of the token is stored.
@@ -54,4 +57,37 @@ model LedgerEntry {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// Current owner of each painted tile. Unpainted tiles have no row.
+model Cell {
+  id        Int      @id
+  country   String   @db.Char(2)
+  userId    String?  @db.Uuid
+  paintedAt DateTime @default(now()) @db.Timestamptz
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+/// History of every paint. Each row cost the player exactly 1 paint.
+model Paint {
+  id        BigInt   @id @default(autoincrement())
+  cell      Int
+  country   String   @db.Char(2)
+  userId    String?  @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+model AdView {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userId      String    @db.Uuid
+  startedAt   DateTime  @default(now()) @db.Timestamptz
+  completedAt DateTime? @db.Timestamptz
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, completedAt])
 }

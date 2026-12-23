@@ -12,6 +12,7 @@ const outbox: { to: string; token: string }[] = [];
 const app = await buildApp({
   db,
   publicUrl: "http://localhost",
+  startsAt: new Date(),
   rateLimits: false,
   sendLink: async (to, link) => {
     outbox.push({ to, token: link.split("#entrar=")[1]! });

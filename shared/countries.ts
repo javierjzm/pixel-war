@@ -1,4 +1,6 @@
-/** ISO 3166-1 alpha-2 codes a player can choose as a flag (XK is the user-assigned code for Kosovo). */
+/**
+ * ISO 3166-1 alpha-2 codes a player can choose as a flag (XK is the user-assigned code for Kosovo).
+ * APPEND ONLY: the live map stores each flag as its position in this list. */
 export const COUNTRY_CODES: readonly string[] = (
   "AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ " +
   "CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET " +
