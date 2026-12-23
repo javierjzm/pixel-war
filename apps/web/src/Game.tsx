@@ -77,6 +77,7 @@ function MapPage({ store }: { store: GameStore }) {
 
   const panel = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const tilesCanvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<MapView | null>(null);
   const [tile, setTile] = useState<number | null>(null);
   const [pickable, setPickable] = useState(false);
@@ -123,7 +124,7 @@ function MapPage({ store }: { store: GameStore }) {
   };
 
   useEffect(() => {
-    const created = new MapView(canvas.current!, store, events);
+    const created = new MapView(canvas.current!, tilesCanvas.current!, store, events);
     view.current = created;
     return () => created.destroy();
   }, [store]);
@@ -193,6 +194,7 @@ function MapPage({ store }: { store: GameStore }) {
       {notice && <p className="notice panel" role="status">{notice}<button type="button" className="link" onClick={() => setNotice(null)}>{t("close")}</button></p>}
 
       <section className="map game-map panel" ref={panel}>
+        <canvas ref={tilesCanvas} aria-hidden="true" />
         <canvas ref={canvas} role="application" tabIndex={0} aria-label={t("gameMapLabel")} onKeyDown={onKeyDown} />
         <Search key={`${country}-${locale}`} initial={name ?? ""} />
         <p className={store.live ? "status live" : "status"} role="status">{t(store.live ? "connected" : "reconnecting")}</p>

@@ -28,6 +28,7 @@ Después, cada despliegue es `./deploy.sh`: hace `git pull`, construye, migra y 
 ## Mapa
 
 `shared/map` se genera con `npm run build:map`: proyección Equal Earth, casillas de 20 × 20 km de igual superficie.
+Las banderas del mapa se empaquetan con `npm run build:flags` (repetir al añadir un país).
 **No lo regeneres con la partida empezada**: cambia la numeración de las casillas. Por lo mismo, en `shared/countries.ts` solo se añaden países al final.
 
 ## Pagos y anuncios

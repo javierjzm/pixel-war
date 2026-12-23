@@ -15,11 +15,13 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test -w api",
     "build:map": "node scripts/build-map.ts",
-    "seed": "npm run seed -w api"
+    "seed": "npm run seed -w api",
+    "build:flags": "node scripts/build-flags.ts"
   },
   "devDependencies": {
     "d3-geo": "^3.1.2",
     "i18n-iso-countries": "^7.14.0",
+    "sharp": "^0.35.6",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
   }

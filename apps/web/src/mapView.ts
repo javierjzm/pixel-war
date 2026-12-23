@@ -1,18 +1,17 @@
 import { select } from "d3-selection";
 import { zoom, type ZoomBehavior, zoomIdentity, type ZoomTransform } from "d3-zoom";
-import { COUNTRY_CODES } from "../../../shared/countries.ts";
 import { type Box, COLS, ROWS, SHAPE_PRECISION } from "../../../shared/grid.ts";
 import { FLAG_COLORS } from "./colors.ts";
-import { loadFlag } from "./flags.tsx";
 import { type GameStore, TERRITORIES } from "./store.ts";
+import { type Level, TileRenderer } from "./tileRenderer.ts";
 
 type Territory = { path: Path2D; box: Box; label: [number, number] };
 type Ring = { points: Float32Array; box: Box };
-/** The map at one pixel per block of size x size tiles. Scaling it up is a single, cheap draw call. */
-type Level = { size: number; cols: number; rows: number; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D };
 
-const MIN_BLOCK_PX = 4.5;
-const FLAG_PX = 18;
+/** Smallest single tile that can still be picked. */
+const MIN_TILE_PX = 4.5;
+/** Blocks of several tiles can be larger, so their flag stays readable. */
+const MIN_BLOCK_PX = 8;
 const MAX_ZOOM = 48;
 /** Pixels per tile of the pre-rendered world. */
 const WORLD_SCALE = 2;
@@ -27,16 +26,6 @@ function createLayer(width: number, height: number) {
   return { canvas, ctx: canvas.getContext("2d")! };
 }
 type Layer = ReturnType<typeof createLayer>;
-
-/** FLAG_COLORS as RGB triplets, for writing pixels directly. */
-function readPalette() {
-  const { ctx } = createLayer(FLAG_COLORS.length, 1);
-  FLAG_COLORS.forEach((color, i) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(i, 0, 1, 1);
-  });
-  return ctx.getImageData(0, 0, FLAG_COLORS.length, 1).data;
-}
 
 export type MapEvents = {
   onTile: (tile: number) => void;
@@ -55,21 +44,16 @@ export class MapView {
   /** Whole-world land mask and borders: exact at low zoom, a placeholder for borders while moving. */
   private readonly landLayer = createLayer(COLS * WORLD_SCALE, ROWS * WORLD_SCALE);
   private readonly borderLayer = createLayer(COLS * WORLD_SCALE, ROWS * WORLD_SCALE);
-  private readonly scratch = createLayer(1, 1);
-  /** Whole world with its blocks already composed, for smooth movement at low zoom. */
-  private readonly world = createLayer(COLS * WORLD_SCALE, ROWS * WORLD_SCALE);
-  private worldSize = 0;
-  private worldStale = true;
   /** Borders redrawn sharply for the current view once it stops moving. */
   private readonly sharp = createLayer(1, 1);
   private sharpFor: ZoomTransform | null = null;
   private settleTimer = 0;
   private prepareTimer = 0;
   private readonly borders: Ring[] = [];
-  private readonly palette = readPalette();
+  private readonly tiles: TileRenderer;
+  private readonly tilesCanvas: HTMLCanvasElement;
   private readonly territories = new Map<string, Territory>();
   private readonly levels = new Map<number, Level>();
-  private readonly flagImages = new Map<number, HTMLCanvasElement | null>();
   private readonly cleanups: (() => void)[] = [];
   private transform: ZoomTransform = zoomIdentity;
   private width = 0;
@@ -82,12 +66,15 @@ export class MapView {
   private pickable = false;
   private readonly counts = new Uint32Array(256);
 
-  constructor(canvas: HTMLCanvasElement, store: GameStore, events: MapEvents) {
+  /** Tiles go on their own canvas, below the one with borders, labels and interaction. */
+  constructor(canvas: HTMLCanvasElement, tilesCanvas: HTMLCanvasElement, store: GameStore, events: MapEvents) {
     this.canvas = canvas;
     this.store = store;
     this.events = events;
     this.ctx = canvas.getContext("2d")!;
     this.buildShapes();
+    this.tilesCanvas = tilesCanvas;
+    this.tiles = new TileRenderer(tilesCanvas, this.landLayer.canvas, () => this.redraw());
 
     const selection = select(canvas);
     this.zoomer = zoom<HTMLCanvasElement, unknown>()
@@ -116,6 +103,7 @@ export class MapView {
       () => selection.on(".zoom", null).on("click", null).on("pointermove", null).on("pointerleave", null),
       store.onTiles((tiles) => this.tilesChanged(tiles)),
       () => cancelAnimationFrame(this.frame),
+      () => this.tiles.destroy(),
       () => clearTimeout(this.settleTimer),
       () => clearTimeout(this.prepareTimer),
     );
@@ -202,10 +190,8 @@ export class MapView {
     if (!level) {
       const cols = Math.ceil(COLS / size);
       const rows = Math.ceil(ROWS / size);
-      level = { size, cols, rows, ...createLayer(cols, rows) };
-      const image = level.ctx.createImageData(cols, rows);
-      for (let block = 0; block < cols * rows; block++) this.writeBlock(level, block, image.data, block * 4);
-      level.ctx.putImageData(image, 0, 0);
+      level = { size, cols, rows, data: new Uint8Array(cols * rows * 2) };
+      for (let block = 0; block < cols * rows; block++) this.writeBlock(level, block);
       this.levels.set(size, level);
     }
     return level;
@@ -214,7 +200,7 @@ export class MapView {
   /** Builds one level per task ahead of time, so zooming never has to wait for them. */
   private prepareLevels() {
     clearTimeout(this.prepareTimer);
-    const next = [1, 2, 4, 8].find((size) => !this.levels.has(size));
+    const next = [1, 2, 4, 8, 16].find((size) => !this.levels.has(size));
     if (!next) return;
     this.prepareTimer = window.setTimeout(() => {
       this.level(next);
@@ -222,8 +208,8 @@ export class MapView {
     }, 30);
   }
 
-  /** Writes the colour of a block: its dominant flag, stronger the more of its land is painted. */
-  private writeBlock({ size, cols }: Level, block: number, pixels: Uint8ClampedArray, offset: number) {
+  /** Writes the dominant flag of a block, stronger the more of its land is painted. */
+  private writeBlock({ size, cols, data }: Level, block: number) {
     const { tileAt, flags } = this.store;
     let best = 0;
     let alpha = 0;
@@ -231,7 +217,7 @@ export class MapView {
       const tile = tileAt[block]!;
       if (tile >= 0) {
         best = flags[tile]!;
-        alpha = best ? 230 : 140;
+        alpha = best ? 255 : 140;
       }
     } else {
       const x0 = (block % cols) * size;
@@ -253,32 +239,27 @@ export class MapView {
         }
       }
       if (painted) counts.fill(0);
-      if (land) alpha = best ? Math.round(80 + (175 * painted) / land) : 70;
+      if (land) alpha = best ? Math.round(120 + (135 * painted) / land) : 70;
     }
-    pixels[offset] = this.palette[best * 4]!;
-    pixels[offset + 1] = this.palette[best * 4 + 1]!;
-    pixels[offset + 2] = this.palette[best * 4 + 2]!;
-    pixels[offset + 3] = alpha;
+    data[block * 2] = best;
+    data[block * 2 + 1] = alpha;
   }
 
-  private tilesChanged(tiles: number[] | null) {
-    this.worldStale = true;
-    if (!tiles) {
+  private tilesChanged(changed: number[] | null) {
+    if (!changed) {
+      for (const level of this.levels.values()) this.tiles.forget(level);
       this.levels.clear();
       this.prepareLevels();
     } else {
-      const pixel = this.scratch.ctx.createImageData(1, 1);
       for (const level of this.levels.values()) {
         const blocks = new Set<number>();
-        for (const tile of tiles) {
+        for (const tile of changed) {
           const position = this.store.positionOf[tile]!;
           const x = Math.floor((position % COLS) / level.size);
           blocks.add(Math.floor(Math.floor(position / COLS) / level.size) * level.cols + x);
         }
-        for (const block of blocks) {
-          this.writeBlock(level, block, pixel.data, 0);
-          level.ctx.putImageData(pixel, block % level.cols, Math.floor(block / level.cols));
-        }
+        for (const block of blocks) this.writeBlock(level, block);
+        this.tiles.update(level, blocks, blocks.size);
       }
     }
     this.redraw();
@@ -286,7 +267,8 @@ export class MapView {
 
   /** Smallest power of two whose blocks are big enough to see. */
   private blockSize() {
-    let size = 1;
+    if (this.transform.k >= MIN_TILE_PX) return 1;
+    let size = 2;
     while (size * this.transform.k < MIN_BLOCK_PX && size < 16) size *= 2;
     return size;
   }
@@ -370,7 +352,7 @@ export class MapView {
     this.ratio = Math.min(devicePixelRatio, 2);
     this.canvas.width = Math.round(clientWidth * this.ratio);
     this.canvas.height = Math.round(clientHeight * this.ratio);
-    for (const { canvas } of [this.scratch, this.sharp]) {
+    for (const canvas of [this.tilesCanvas, this.sharp.canvas]) {
       canvas.width = this.canvas.width;
       canvas.height = this.canvas.height;
     }
@@ -394,23 +376,6 @@ export class MapView {
     });
   }
 
-  private flagImage(flag: number) {
-    if (!this.flagImages.has(flag)) {
-      this.flagImages.set(flag, null);
-      loadFlag(COUNTRY_CODES[flag - 1]!, 256 / 3).then(
-        (image) => {
-          // Centre square of the 4:3 flag, rasterised once.
-          const { canvas, ctx } = createLayer(64, 64);
-          ctx.drawImage(image, (64 - image.width) / 2, 0);
-          this.flagImages.set(flag, canvas);
-          this.redraw();
-        },
-        () => {}, // The flat colour stays.
-      );
-    }
-    return this.flagImages.get(flag);
-  }
-
   private draw() {
     const { ctx, ratio, width, height, transform } = this;
     const { k, x: tx, y: ty } = transform;
@@ -419,23 +384,8 @@ export class MapView {
 
     const size = this.blockSize();
     const moving = this.sharpFor !== transform;
-    if (size === 1) this.drawBlocks(ctx, size);
-    else if (moving) {
-      if (this.worldSize !== size) this.composeWorld(size);
-      this.drawWorld(ctx, this.world);
-    } else {
-      this.drawWorld(ctx, this.landLayer);
-      // Blocks are cut to the coastline with a ready-made mask.
-      const { ctx: scratch, canvas } = this.scratch;
-      scratch.setTransform(ratio, 0, 0, ratio, 0, 0);
-      scratch.clearRect(0, 0, width, height);
-      this.drawBlocks(scratch, size);
-      scratch.globalCompositeOperation = "destination-in";
-      this.drawWorld(scratch, this.landLayer);
-      scratch.globalCompositeOperation = "source-over";
-      ctx.drawImage(canvas, 0, 0, width, height);
-    }
-    if (size === 1 && k >= FLAG_PX) this.drawFlags();
+    if (this.tiles.ready) this.tiles.draw({ level: this.level(size), scale: k, x: tx, y: ty, ratio });
+    else this.drawPlainTiles(this.level(size));
 
     if (!moving) ctx.drawImage(this.sharp.canvas, 0, 0, width, height);
     else {
@@ -471,29 +421,7 @@ export class MapView {
     const [x1, y1] = transform.invert([width, height]);
     this.strokeBorders(ctx, { x0, y0, x1, y1 }, scale, 0.7 * ratio);
     this.sharpFor = transform;
-    const size = this.blockSize();
-    if (size > 1 && (this.worldStale || this.worldSize !== size)) this.composeWorld(size);
     this.redraw();
-  }
-
-  private composeWorld(size: number) {
-    const { ctx, canvas } = this.world;
-    const level = this.level(size);
-    const side = size * WORLD_SCALE;
-    ctx.globalCompositeOperation = "source-over";
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(level.canvas, 0, 0, level.cols * side, level.rows * side);
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.fillStyle = "#000";
-    for (let x = 0; x <= canvas.width; x += side) ctx.fillRect(x, 0, 1, canvas.height);
-    for (let y = 0; y <= canvas.height; y += side) ctx.fillRect(0, y, canvas.width, 1);
-    ctx.globalCompositeOperation = "destination-in";
-    ctx.drawImage(this.landLayer.canvas, 0, 0);
-    ctx.globalCompositeOperation = "destination-over";
-    ctx.drawImage(this.landLayer.canvas, 0, 0);
-    this.worldSize = size;
-    this.worldStale = false;
   }
 
   /** Draws a whole-world layer in the current view. */
@@ -517,37 +445,24 @@ export class MapView {
     };
   }
 
-  private drawBlocks(ctx: CanvasRenderingContext2D, size: number) {
-    const { width, height, transform } = this;
-    const level = this.level(size);
-    const side = size * transform.k;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(level.canvas, transform.x, transform.y, level.cols * side, level.rows * side);
-
-    // Erasing a line between rows and columns leaves the gaps that make tiles stand out.
+  /** Flat colours, for browsers without WebGL 2 and until the flags load. */
+  private drawPlainTiles({ size, cols, data }: Level) {
+    const { ctx, transform } = this;
+    this.drawWorld(ctx, this.landLayer);
     const { x0, y0, x1, y1 } = this.visible(size);
+    const side = size * transform.k;
     const gap = Math.min(2, side * 0.16);
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.fillStyle = "#000";
-    for (let x = x0; x <= x1; x++) ctx.fillRect(transform.x + x * side - gap / 2, 0, gap, height);
-    for (let y = y0; y <= y1; y++) ctx.fillRect(0, transform.y + y * side - gap / 2, width, gap);
-    ctx.globalCompositeOperation = "source-over";
-  }
-
-  private drawFlags() {
-    const { ctx, store, transform } = this;
-    const { k, x: tx, y: ty } = transform;
-    const { x0, y0, x1, y1 } = this.visible(1);
-    const gap = 2;
-    ctx.imageSmoothingEnabled = true;
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
-        const tile = store.tileAt[y * COLS + x]!;
-        const flag = tile < 0 ? 0 : store.flags[tile]!;
-        const image = flag && this.flagImage(flag);
-        if (image) ctx.drawImage(image, tx + x * k + gap / 2, ty + y * k + gap / 2, k - gap, k - gap);
+        const block = (y * cols + x) * 2;
+        const flag = data[block]!;
+        if (!flag) continue;
+        ctx.globalAlpha = data[block + 1]! / 255;
+        ctx.fillStyle = FLAG_COLORS[flag]!;
+        ctx.fillRect(transform.x + x * side + gap / 2, transform.y + y * side + gap / 2, side - gap, side - gap);
       }
     }
+    ctx.globalAlpha = 1;
   }
 
   private outline(tile: number, color: string, lineWidth: number) {
