@@ -1,0 +1,57 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  generatedFileExtension = "ts"
+  importFileExtension    = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  username    String
+  /// Lowercased username, so "Ana" and "ana" cannot coexist.
+  usernameKey String        @unique
+  email       String        @unique
+  country     String        @db.Char(2)
+  balance     Int           @default(0)
+  verifiedAt  DateTime?     @db.Timestamptz
+  createdAt   DateTime      @default(now()) @db.Timestamptz
+  tokens      LoginToken[]
+  sessions    Session[]
+  ledger      LedgerEntry[]
+}
+
+/// Single-use email link. Only the SHA-256 of the token is stored.
+model LoginToken {
+  hash      String   @id
+  userId    String   @db.Uuid
+  expiresAt DateTime @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Session {
+  hash      String   @id
+  userId    String   @db.Uuid
+  expiresAt DateTime @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Every balance change. The unique key makes each credit idempotent.
+model LedgerEntry {
+  id        BigInt   @id @default(autoincrement())
+  key       String   @unique
+  userId    String   @db.Uuid
+  amount    Int
+  reason    String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

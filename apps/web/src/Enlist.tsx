@@ -1,0 +1,202 @@
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { COUNTRY_CODES } from "../../../shared/countries.ts";
+import { api, ApiError, type Profile } from "./api.ts";
+import { Flag } from "./flags.tsx";
+import { countryName, type Key, useT } from "./i18n.ts";
+import { CheckIcon, ShareIcon } from "./icons.tsx";
+import { createStory, shareStory } from "./share.ts";
+
+export type View = "register" | "login" | "activate" | "profile";
+type Props = {
+  view: View;
+  setView: (view: View) => void;
+  me: Profile | null;
+  setMe: (me: Profile | null) => void;
+  token: string | null;
+};
+
+const region = new Intl.Locale(navigator.language).region ?? "";
+const defaultCountry = COUNTRY_CODES.includes(region) ? region : "ES";
+
+export function Enlist({ view, setView, me, setMe, token }: Props) {
+  const { t, locale } = useT();
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [country, setCountry] = useState(defaultCountry);
+  const [error, setError] = useState<Key | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    setError(null);
+    setSent(false);
+  }, [view]);
+
+  const countries = useMemo(
+    () =>
+      COUNTRY_CODES.map((code) => ({ code, name: countryName(code, locale) })).sort((a, b) =>
+        a.name.localeCompare(b.name, locale),
+      ),
+    [locale],
+  );
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.key : "err_error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      if (view === "login") await api("/login", { email, locale });
+      else await api("/register", { username, email, country, locale });
+      setSent(true);
+    });
+  };
+
+  const activate = () =>
+    run(async () => {
+      setMe(await api<Profile>("/verify", { token }));
+      history.replaceState(null, "", "/");
+      setView("profile");
+    });
+
+  const alert = error && <p className="error" role="alert">{t(error)}</p>;
+  const emailField = (
+    <label>
+      {t("email")}
+      <input type="email" name="email" autoComplete="email" required maxLength={254} placeholder={t("emailPlaceholder")} value={email} onChange={(e) => setEmail(e.target.value)} />
+    </label>
+  );
+
+  let content;
+  if (view === "profile" && me) {
+    content = (
+      <>
+        <h2>{t("welcome")}</h2>
+        <p className="player"><Flag code={me.country} /><span><small>{t("yourFlag")}: {countryName(me.country, locale)}</small><strong>{me.username}</strong></span></p>
+        <p className="balance"><b>{me.balance}</b> {t("balance")}</p>
+        <p className="muted">{t("giftNote")}</p>
+      </>
+    );
+  } else if (view === "activate") {
+    content = (
+      <>
+        <h2>{t("activateTitle")}</h2>
+        <p className="muted">{t("activateNote")}</p>
+        {alert}
+        <button type="button" className="primary" disabled={busy} onClick={activate}>{t("activate")}</button>
+      </>
+    );
+  } else if (sent) {
+    content = (
+      <div role="status">
+        <h2>{t("checkMail")}</h2>
+        <p>{t(view === "login" ? "checkMailLogin" : "checkMailRegister").replace("{email}", email)}</p>
+        <p className="muted">{t("spam")}</p>
+        <button type="button" className="secondary" onClick={() => setSent(false)}>{t("back")}</button>
+      </div>
+    );
+  } else if (view === "login") {
+    content = (
+      <form onSubmit={submit}>
+        <h2>{t("login")}</h2>
+        <p className="muted">{t("loginNote")}</p>
+        {emailField}
+        {alert}
+        <button className="primary" disabled={busy}>{t(busy ? "sending" : "loginSubmit")}</button>
+        <button type="button" className="secondary" onClick={() => setView("register")}>{t("back")}</button>
+      </form>
+    );
+  } else {
+    content = (
+      <form onSubmit={submit}>
+        <h2>{t("enlist")}</h2>
+        <p className="gift">{t("gift")}</p>
+        <p className="muted">{t("giftNote")}</p>
+        <hr />
+        <label>
+          {t("username")}
+          <input name="username" autoComplete="username" required minLength={3} maxLength={20} placeholder={t("usernamePlaceholder")} value={username} onChange={(e) => setUsername(e.target.value)} />
+        </label>
+        {emailField}
+        <label>
+          {t("flag")}
+          <span className="select">
+            <Flag code={country} />
+            <select name="country" value={country} onChange={(e) => setCountry(e.target.value)}>
+              {countries.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+            </select>
+          </span>
+        </label>
+        {alert}
+        <button className="primary" disabled={busy}>{t(busy ? "sending" : "submit")}</button>
+        <p className="muted small">{t("mailNote")}</p>
+      </form>
+    );
+  }
+
+  return (
+    <aside className="enlist panel" id="alistate">
+      {content}
+      <ShareBox me={me} setMe={setMe} />
+      <nav className="legal"><a href="/privacidad">{t("privacy")}</a><a href="/reglas">{t("rules")}</a></nav>
+    </aside>
+  );
+}
+
+function ShareBox({ me, setMe }: Pick<Props, "me" | "setMe">) {
+  const { t, locale } = useT();
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<Key | null>(null);
+  const username = me?.username;
+  const country = me?.country;
+
+  // Prepared in advance: the share sheet only opens synchronously after a tap.
+  useEffect(() => {
+    setFile(null);
+    if (!username || !country) return;
+    let current = true;
+    createStory(country, {
+      intro: t("shareImage1"),
+      country: countryName(country, locale),
+      username,
+      footer: t("shareImage2"),
+    }).then(
+      (story) => current && setFile(story),
+      () => current && setError("err_error"),
+    );
+    return () => {
+      current = false;
+    };
+  }, [username, country, locale]);
+
+  async function share() {
+    if (!file) return;
+    setError(null);
+    const sharing = shareStory(file);
+    try {
+      setMe(await api<Profile>("/rewards/story"));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.key : "err_error");
+    }
+    await sharing;
+  }
+
+  const done = me?.storyRewarded;
+  return (
+    <section className="share">
+      <h3>{done ? <CheckIcon /> : <ShareIcon />}{t(done ? "shareDone" : "shareTitle")}</h3>
+      <p>{t(me ? "shareNote" : "shareLocked")}</p>
+      <button type="button" className="secondary" disabled={!file} onClick={share}>{t("share")}</button>
+      {error && <p className="error" role="alert">{t(error)}</p>}
+    </section>
+  );
+}
