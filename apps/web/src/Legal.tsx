@@ -1,5 +1,6 @@
 import { useT } from "./i18n.ts";
 import { Link } from "./router.tsx";
+import { INVITES_PER_DAY } from "../../../shared/game.ts";
 import { useSession } from "./session.ts";
 
 const owner = import.meta.env.VITE_LEGAL_NAME || "[pendiente de completar]";
@@ -16,8 +17,10 @@ export function Rules() {
           <li>La partida empieza el 1 de enero de 2027 a las 00:00, hora de Madrid.</li>
           <li>Cada pintada coloca tu bandera en una casilla de tierra.</li>
           <li>Puedes pintar una casilla que ya tenga otra bandera. También cuesta 1 pintada.</li>
-          <li>Puedes jugar como invitado. Para comprar, ver anuncios o cobrar la story hay que guardar la cuenta con Google.</li>
-          <li>Recibes 10 pintadas al crear tu cuenta y otras 10, una sola vez, {config?.instagram ? `al mencionar a @${config.instagram} en una story de Instagram y canjear el código que te enviamos` : "al pulsar Compartir story"}.</li>
+          <li>Puedes jugar como invitado. Para comprar, ver anuncios o invitar amigos hay que guardar la cuenta con Google.</li>
+          <li>Recibes 10 pintadas al crear tu cuenta.</li>
+          <li>Recibes otras 10 por cada amigo que entre por tu enlace, cree su primera cuenta y la guarde con Google. Cuentan hasta {INVITES_PER_DAY} amigos cada 24 horas.</li>
+          {config?.instagram && <li>Recibes 10 más, una sola vez, al mencionar a @{config.instagram} en una story de Instagram y canjear el código que te enviamos.</li>}
           <li>Una cuenta por persona. Las pintadas gratis se dan una vez por navegador y a un número limitado de cuentas al día por conexión.</li>
           <li>Todas las casillas cubren la misma superficie: 20 × 20 km.</li>
           <li>El ranking cuenta las casillas que cada bandera controla en este momento.</li>
@@ -29,8 +32,10 @@ export function Rules() {
           <li>The game starts on 1 January 2027 at 00:00, Madrid time.</li>
           <li>Each paint places your flag on one land tile.</li>
           <li>You can paint over a tile that has another flag. It also costs 1 paint.</li>
-          <li>You can play as a guest. To buy, watch ads or claim the story reward you must save your account with Google.</li>
-          <li>You get 10 paints when you create your account and another 10, once, {config?.instagram ? `when you mention @${config.instagram} in an Instagram story and redeem the code we send you` : "when you press Share story"}.</li>
+          <li>You can play as a guest. To buy, watch ads or invite friends you must save your account with Google.</li>
+          <li>You get 10 paints when you create your account.</li>
+          <li>You get another 10 for each friend who comes through your link, creates their first account and saves it with Google. Up to {INVITES_PER_DAY} friends count every 24 hours.</li>
+          {config?.instagram && <li>You get 10 more, once, when you mention @{config.instagram} in an Instagram story and redeem the code we send you.</li>}
           <li>One account per person. Free paints are given once per browser and to a limited number of accounts per connection each day.</li>
           <li>Every tile covers the same area: 20 × 20 km.</li>
           <li>The ranking counts the tiles each flag controls right now.</li>
@@ -53,7 +58,7 @@ export function Privacy() {
         <>
           <p><strong>Responsable:</strong> {owner}. <strong>Contacto:</strong> {contact}.</p>
           <p>Guardamos tu nombre de jugador, la bandera que eliges y los movimientos de tu saldo de pintadas{config?.email && ", y tu correo si te registras con él"}. Los usamos para crear tu cuenta y hacer funcionar el juego.</p>
-          <p>Tu nombre de jugador y tu bandera son públicos en el ranking y en las casillas que pintas.</p>
+          <p>Tu nombre de jugador y tu bandera son públicos en el ranking y en las casillas que pintas. Tu nombre también aparece en tu enlace de invitación. Si entras por el enlace de otro jugador, guardamos quién te invitó para darle su premio.</p>
           {config?.google && <p>Si guardas tu cuenta con Google, guardamos el identificador que Google nos da para reconocerte. Google también nos envía tu correo, pero no lo guardamos ni lo usamos.</p>}
           {config?.shop?.card && <p>Los pagos con tarjeta los gestiona Stripe, que recibe tus datos de pago y el correo que indiques. Nosotros nunca vemos la tarjeta.</p>}
           {config?.shop?.paypal && <p>Los pagos con PayPal los gestiona PayPal. Le enviamos un identificador interno de tu cuenta y la compra, sin tu correo ni tu nombre de jugador.</p>}
@@ -67,7 +72,7 @@ export function Privacy() {
         <>
           <p><strong>Controller:</strong> {owner}. <strong>Contact:</strong> {contact}.</p>
           <p>We store your player name, chosen flag and changes to your paint balance{config?.email && ", and your email if you sign up with it"}. We use them to create your account and run the game.</p>
-          <p>Your player name and flag are public in the ranking and on the tiles you paint.</p>
+          <p>Your player name and flag are public in the ranking and on the tiles you paint. Your name also appears in your invite link. If you come through another player's link, we store who invited you to give them their reward.</p>
           {config?.google && <p>If you save your account with Google, we store the identifier Google gives us to recognise you. Google also sends us your email, but we neither store nor use it.</p>}
           {config?.shop?.card && <p>Card payments are handled by Stripe, which receives your payment details and the email you enter. We never see your card.</p>}
           {config?.shop?.paypal && <p>PayPal payments are handled by PayPal. We send it an internal identifier of your account and the purchase, without your email or player name.</p>}

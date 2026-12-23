@@ -1,11 +1,13 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { COUNTRY_CODES } from "../../../shared/countries.ts";
-import { api, ApiError, type Profile } from "./api.ts";
+import { INVITE_REWARD, INVITES_PER_DAY } from "../../../shared/game.ts";
+import { api, ApiError, get, type Profile } from "./api.ts";
 import { Flag } from "./flags.tsx";
 import { countryName, type Key, useT } from "./i18n.ts";
 import { CheckIcon, ShareIcon } from "./icons.tsx";
 import { GoogleButton, InAppWarning } from "./Google.tsx";
-import { Link } from "./router.tsx";
+import { clearInvite, inviteLink, isInvite, readInvite } from "./invite.ts";
+import { Link, navigate } from "./router.tsx";
 import { useSession } from "./session.ts";
 import { createStory, shareStory } from "./share.ts";
 import { Turnstile } from "./Turnstile.tsx";
@@ -32,11 +34,17 @@ export function Enlist({ view, setView, token }: Props) {
   const [error, setError] = useState<Key | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [inviter, setInviter] = useState<{ username: string; country: string } | null>(null);
 
   useEffect(() => {
     setError(null);
     setSent(false);
   }, [view]);
+
+  useEffect(() => {
+    const name = readInvite();
+    if (name) get<typeof inviter>(`/invite/${encodeURIComponent(name)}`).then(setInviter, () => {});
+  }, []);
 
   const countries = useMemo(
     () =>
@@ -65,10 +73,12 @@ export function Enlist({ view, setView, token }: Props) {
       else {
         if (config?.captcha && !captcha) throw new ApiError("captcha");
         try {
-          const player = { username, country, captcha: captcha ?? undefined };
+          const player = { username, country, captcha: captcha ?? undefined, invite: readInvite() };
           if (byEmail) await api("/register", { ...player, email, locale });
           else {
             setMe(await api<Profile>("/guest", player));
+            clearInvite();
+            if (isInvite(location.pathname)) navigate("/");
             return setView("profile");
           }
         } catch (e) {
@@ -153,6 +163,7 @@ export function Enlist({ view, setView, token }: Props) {
     content = (
       <form onSubmit={submit}>
         <h2>{t("enlist")}</h2>
+        {inviter && <p className="player"><Flag code={inviter.country} /><span><strong>{inviter.username}</strong><small>{t("invitedBy")}</small></span></p>}
         <p className="gift">{t("gift")}</p>
         <p className="muted">{t(started ? "giftNoteLive" : "giftNote")}</p>
         <InAppWarning />
@@ -189,17 +200,16 @@ export function Enlist({ view, setView, token }: Props) {
   );
 }
 
-const readCode = () => new URLSearchParams(location.hash.slice(1)).get("codigo") ?? "";
-
+/** The player's link and a story image that carries it. Each friend who joins through it pays. */
 function ShareBox() {
-  const { me, setMe, started, config } = useSession();
-  const [code, setCode] = useState(readCode);
-  const [busy, setBusy] = useState(false);
+  const { me, started, config } = useSession();
   const { t, locale } = useT();
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<Key | null>(null);
-  const username = me?.username;
+  const [copied, setCopied] = useState(false);
+  const username = me?.saved ? me.username : undefined;
   const country = me?.country;
+  const link = username && inviteLink(username);
 
   // Prepared in advance: the share sheet only opens synchronously after a tap.
   useEffect(() => {
@@ -211,6 +221,7 @@ function ShareBox() {
       country: countryName(country, locale),
       username,
       footer: t(started ? "shareImageLive" : "shareImage2"),
+      link: `${location.host}/i/${username}`,
     }).then(
       (story) => current && setFile(story),
       () => current && setError("err_error"),
@@ -220,11 +231,62 @@ function ShareBox() {
     };
   }, [username, country, locale, started]);
 
-  const done = me?.storyRewarded;
-  // With Instagram connected the reward needs a code; without it, sharing is enough.
-  const account = config?.instagram;
-  const needsCode = account && me?.saved && me.gifts && !done;
-  const needsSave = me && !me.saved && me.gifts;
+  function copy() {
+    setError(null);
+    navigator.clipboard.writeText(link!).then(
+      () => setCopied(true),
+      () => setError("err_copy"),
+    );
+  }
+
+  function send() {
+    if (!navigator.share) return copy();
+    navigator.share({ text: t("inviteText"), url: link! }).catch((e: Error) => {
+      if (e.name !== "AbortError") copy();
+    });
+  }
+
+  return (
+    <section className="share">
+      <h3><ShareIcon />{t("shareTitle")}</h3>
+      <p>{t("shareNote").replace("{n}", String(INVITES_PER_DAY))}</p>
+      {link ? (
+        <>
+          <ol>
+            <li>{t("shareStep1")}</li>
+            <li>{t("shareStep2")}</li>
+            <li>{t("shareStep3")}</li>
+          </ol>
+          {/* Not awaited: the share sheet must open within the same tap. */}
+          <button type="button" className="primary" disabled={!file} onClick={() => { copy(); void shareStory(file!); }}>{t("share")}</button>
+          <label>
+            {t("inviteLink")}
+            <input readOnly value={link} onFocus={(e) => e.target.select()} />
+          </label>
+          <button type="button" className="secondary" onClick={send}>{t("inviteSend")}</button>
+          <p role="status">{copied && <><CheckIcon /> {t("inviteCopied")}</>}</p>
+          {me!.friends > 0 && (
+            <p className="friends">{t(me!.friends === 1 ? "friend" : "friends").replace("{n}", String(me!.friends))} <b>+{me!.friends * INVITE_REWARD}</b></p>
+          )}
+        </>
+      ) : (
+        <p><b>{t(me ? "shareSave" : "shareLocked")}</b></p>
+      )}
+      {error && <p className="error" role="alert">{t(error)}</p>}
+      {config?.instagram && me?.saved && me.gifts && !me.storyRewarded && <StoryCode account={config.instagram} />}
+    </section>
+  );
+}
+
+const readCode = () => new URLSearchParams(location.hash.slice(1)).get("codigo") ?? "";
+
+/** Extra reward for mentioning the game's Instagram account, proved with the code it sends. */
+function StoryCode({ account }: { account: string }) {
+  const { setMe } = useSession();
+  const { t } = useT();
+  const [code, setCode] = useState(readCode);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Key | null>(null);
 
   async function claim(event: FormEvent) {
     event.preventDefault();
@@ -235,48 +297,21 @@ function ShareBox() {
       history.replaceState(null, "", location.pathname);
     } catch (e) {
       setError(e instanceof ApiError ? e.key : "err_error");
-    } finally {
       setBusy(false);
     }
   }
 
-  async function share() {
-    if (!file) return;
-    setError(null);
-    const sharing = shareStory(file);
-    try {
-      if (me?.saved && me.gifts && !account) setMe(await api<Profile>("/rewards/story"));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.key : "err_error");
-    }
-    await sharing;
-  }
-
-  const title = done ? "shareDone" : me && !me.gifts ? "share" : account ? "storyTitle" : "shareTitle";
   return (
-    <section className="share">
-      <h3>{done ? <CheckIcon /> : <ShareIcon />}{t(title)}</h3>
-      {needsCode ? (
-        <ol>
-          <li>{t("storyStep1")}</li>
-          <li>{t("storyStep2")} <b>@{account}</b></li>
-          <li>{t("storyStep3")}</li>
-        </ol>
-      ) : (
-        <p>{t(needsSave ? "shareSave" : me ? "shareNote" : "shareLocked")}</p>
-      )}
-      <button type="button" className="secondary" disabled={!file} onClick={share}>{t("share")}</button>
-      {needsCode && (
-        <form className="code" onSubmit={claim}>
-          <label>
-            {t("storyCode")}
-            <input name="code" required maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="ABCD-2345" value={code} onChange={(e) => setCode(e.target.value)} />
-          </label>
-          <button className="secondary" disabled={busy}>{t("storyClaim")}</button>
-          <p>{t("storyPrivate").replace("{account}", account)}</p>
-        </form>
-      )}
+    <form className="code" onSubmit={claim}>
+      <h3>{t("storyTitle")}</h3>
+      <p>{t("storyMention")} <b>@{account}</b>. {t("storyMessage")}</p>
+      <label>
+        {t("storyCode")}
+        <input name="code" required maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="ABCD-2345" value={code} onChange={(e) => setCode(e.target.value)} />
+      </label>
+      <button className="secondary" disabled={busy}>{t("storyClaim")}</button>
+      <p>{t("storyPrivate").replace("{account}", account)}</p>
       {error && <p className="error" role="alert">{t(error)}</p>}
-    </section>
+    </form>
   );
 }

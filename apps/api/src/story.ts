@@ -7,7 +7,7 @@ import { HttpError } from "./errors.ts";
 import { useRawJson } from "./rawJson.ts";
 
 export type InstagramOptions = { username: string; accessToken: string; appSecret: string; verifyToken: string };
-type Options = { db: Db; accounts: Accounts; publicUrl: string; instagram: InstagramOptions | null };
+type Options = { db: Db; accounts: Accounts; publicUrl: string; instagram: InstagramOptions };
 
 const API = "https://graph.instagram.com";
 const VERSION = "v27.0";
@@ -49,32 +49,29 @@ const webhookBody = z.object({
   ),
 });
 
-/** Paints for sharing a story: checked through Instagram when it is configured, on trust otherwise. */
+/** Paints for mentioning the game in a story, checked through Instagram. Off unless configured. */
 export async function registerStory(app: FastifyInstance, { db, accounts, publicUrl, instagram }: Options) {
   const limit = { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } };
 
   app.post("/api/rewards/story", limit, async (req) => {
     const user = await accounts.requireSaved(req);
     if (!user.gifts) throw new HttpError(403, "gift_limit");
-    const code = instagram && claimBody.parse(req.body).code;
+    const { code } = claimBody.parse(req.body);
     const key = `story:${user.id}`;
     await db.$transaction(async (tx) => {
       // One claim at a time per player, so a second code is never used up for nothing.
       await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${user.id}::uuid FOR UPDATE`;
       if (await tx.ledgerEntry.findUnique({ where: { key } })) return;
-      if (code !== null) {
-        const { count } = await tx.storyClaim.updateMany({
-          where: { codeHash: sha256(code), claimedAt: null, expiresAt: { gt: new Date() } },
-          data: { claimedAt: new Date() },
-        });
-        if (!count) throw new HttpError(410, "story_code");
-      }
+      const { count } = await tx.storyClaim.updateMany({
+        where: { codeHash: sha256(code), claimedAt: null, expiresAt: { gt: new Date() } },
+        data: { claimedAt: new Date() },
+      });
+      if (!count) throw new HttpError(410, "story_code");
       await credit(tx, { key, userId: user.id, amount: REWARD, reason: "story" });
     });
     return accounts.profile(user.id);
   });
 
-  if (!instagram) return;
   const source = sha256(instagram.accessToken);
 
   const accessToken = async () =>

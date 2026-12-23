@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { FastifyRequest } from "fastify";
+import { INVITE_REWARD, INVITES_PER_DAY } from "../../../shared/game.ts";
 import type { Db } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import type { Prisma } from "./generated/prisma/client.ts";
@@ -19,6 +20,22 @@ export async function credit(tx: Tx, entry: { key: string; userId: string; amoun
 
 /** Whether the player can get back into the account from another browser. */
 const isSaved = (user: { email: string | null; googleId: string | null }) => user.googleId !== null || user.email !== null;
+
+/**
+ * Pays the player whose link brought this one, once the newcomer has a saved account. Newcomers
+ * without a welcome gift do not count: their browser already had an account, or their network too many.
+ */
+export async function rewardInviter(tx: Tx, userId: string) {
+  const friend = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+  if (!friend.invitedById || !friend.gifts) return;
+  // Serialises the inviter's rewards, so that parallel friends cannot exceed the daily limit.
+  await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${friend.invitedById}::uuid FOR UPDATE`;
+  const today = await tx.ledgerEntry.count({
+    where: { userId: friend.invitedById, reason: "invite", createdAt: { gt: new Date(Date.now() - 86_400_000) } },
+  });
+  if (today >= INVITES_PER_DAY) return;
+  await credit(tx, { key: `invite:${userId}`, userId: friend.invitedById, amount: INVITE_REWARD, reason: "invite" });
+}
 
 export function createAccounts(db: Db) {
   async function currentUser(req: FastifyRequest) {
@@ -44,7 +61,10 @@ export function createAccounts(db: Db) {
   async function profile(userId: string) {
     const user = await db.user.findUniqueOrThrow({
       where: { id: userId },
-      include: { ledger: { where: { reason: "story" }, take: 1 } },
+      include: {
+        ledger: { where: { reason: "story" }, take: 1 },
+        _count: { select: { ledger: { where: { reason: "invite" } } } },
+      },
     });
     return {
       username: user.username,
@@ -53,6 +73,7 @@ export function createAccounts(db: Db) {
       gifts: user.gifts,
       saved: isSaved(user),
       storyRewarded: user.ledger.length > 0,
+      friends: user._count.ledger,
     };
   }
 

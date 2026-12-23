@@ -111,6 +111,14 @@ test("a rewarded player does not use up a second code", async (t) => {
   assert.equal((await claim(leo, sent[1]!.code)).json().balance, 10);
 });
 
+test("an account without gifts cannot claim", async (t) => {
+  const { sent } = fakeInstagram(t);
+  const ana = await player("ana");
+  await db.user.updateMany({ data: { gifts: false } });
+  await notify(mention("IG1"));
+  assert.equal((await claim(ana, sent[0]!.code)).json().error, "gift_limit");
+});
+
 test("forged notices, other messages and our own are ignored; expired codes fail", async (t) => {
   const { sent } = fakeInstagram(t);
   const ana = await player("ana");

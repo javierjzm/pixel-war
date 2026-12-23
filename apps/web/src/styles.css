@@ -113,6 +113,7 @@ h1, h2 { font-family: var(--display); font-weight: 700; line-height: .93; }
 .player { display: flex; align-items: center; gap: 14px; }
 .player small, .player strong { display: block; }
 .player small { color: var(--muted); }
+.player + .gift { margin-top: 18px; }
 .balance { margin-top: 16px; font-size: 18px; font-weight: 600; }
 .balance b { margin-right: 8px; font: 700 84px/1 var(--display); color: var(--lime); }
 .share { margin-top: 26px; padding: 18px; background: #1a2b25; border: 1px solid #35503a; border-radius: 10px; }
@@ -124,6 +125,10 @@ h1, h2 { font-family: var(--display); font-weight: 700; line-height: .93; }
 .share .code { margin-top: 14px; padding-top: 2px; border-top: 1px solid #35503a; }
 .share .code input { font-family: var(--mono); text-transform: uppercase; }
 .share .error { color: #ffb09c; }
+.share button { margin-top: 14px; }
+.share [role="status"], .share .friends { color: var(--text); }
+.share [role="status"] svg { width: 16px; height: 16px; vertical-align: -3px; color: var(--lime); }
+.share .friends b { color: var(--lime); }
 .legal { display: flex; gap: 22px; margin-top: 20px; font-size: 13px; color: var(--muted); }
 .legal a { text-decoration: none; }
 .legal a:hover { text-decoration: underline; }

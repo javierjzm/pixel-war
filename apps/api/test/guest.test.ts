@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test, type TestContext } from "node:test";
+import { rewardInviter } from "../src/accounts.ts";
 import { buildApp } from "../src/app.ts";
 import { createDb } from "../src/db.ts";
 
@@ -44,9 +45,8 @@ async function send(jar: Jar, method: "GET" | "POST", path: string, payload?: ob
   }
   return res;
 }
-async function guest(username: string) {
-  const jar: Jar = {};
-  const res = await send(jar, "POST", "/api/guest", { username, country: "ES" });
+async function guest(username: string, invite?: string, jar: Jar = {}) {
+  const res = await send(jar, "POST", "/api/guest", { username, country: "ES", invite });
   assert.equal(res.statusCode, 200, res.body);
   return jar;
 }
@@ -73,7 +73,7 @@ async function withGoogle(t: TestContext, jar: Jar, sub: string, claims: object 
   return res.headers.location;
 }
 
-test("a guest plays at once, but must save the account to buy, watch ads or claim the story", async (t) => {
+test("a guest plays at once, but must save the account to buy, watch ads or invite", async (t) => {
   const jar = await guest("Ana");
   assert.deepEqual(await me(jar), {
     username: "Ana",
@@ -82,15 +82,15 @@ test("a guest plays at once, but must save the account to buy, watch ads or clai
     gifts: true,
     saved: false,
     storyRewarded: false,
+    friends: 0,
   });
   assert.equal((await send(jar, "POST", "/api/paint", { tile: 3 })).json().balance, 9);
-  for (const path of ["/api/shop/paypal", "/api/ads/start", "/api/rewards/story"]) {
+  for (const path of ["/api/shop/paypal", "/api/ads/start"]) {
     assert.equal((await send(jar, "POST", path, { quantity: 10 })).json().error, "save_first", path);
   }
   assert.equal(await withGoogle(t, jar, "g1"), "/mapa/es?google=saved");
   assert.equal((await me(jar)).saved, true);
   assert.equal((await send(jar, "POST", "/api/ads/start")).statusCode, 200);
-  assert.equal((await send(jar, "POST", "/api/rewards/story")).json().balance, 19);
 });
 
 test("google opens the saved account from another browser and never merges guests", async (t) => {
@@ -160,4 +160,42 @@ test("visits keep the session alive; email is off without a mail server", async 
   const config = (await app.inject("/api/config")).json();
   assert.deepEqual([config.google, config.email], [true, false]);
   assert.equal((await send({}, "POST", "/api/register", {})).statusCode, 404);
+});
+
+test("each friend who comes through the link and saves the account pays 10, once", async (t) => {
+  const ana = await guest("Ana");
+  // A guest has no link yet.
+  assert.equal((await app.inject("/api/invite/ana")).statusCode, 404);
+  await withGoogle(t, ana, "g-ana");
+  assert.deepEqual((await app.inject("/api/invite/ANA")).json(), { username: "Ana", country: "ES" });
+
+  const bea = await guest("Bea", "ana");
+  assert.equal((await me(ana)).balance, 10);
+  await withGoogle(t, bea, "g-bea");
+  await withGoogle(t, bea, "g-bea");
+  await withGoogle(t, await guest("Leo", "Ana"), "g-leo");
+  assert.deepEqual([(await me(ana)).balance, (await me(ana)).friends], [30, 2]);
+  // The friend gets the usual welcome, nothing else.
+  assert.equal((await me(bea)).balance, 10);
+
+  // Same browser as Ana: no welcome gift, and nothing for the link either.
+  await send(ana, "POST", "/api/logout");
+  const own = await guest("Ana2", "ana", ana);
+  await withGoogle(t, own, "g-ana2");
+  assert.equal((await me(own)).balance, 0);
+  await guest("Solo", "nobody");
+  assert.equal(await db.ledgerEntry.count({ where: { reason: "invite" } }), 2);
+});
+
+test("no more than ten rewarded friends a day, even at once", async (t) => {
+  const ana = await guest("Ana");
+  await withGoogle(t, ana, "g-ana");
+  const { id } = await db.user.findUniqueOrThrow({ where: { usernameKey: "ana" } });
+  const friends = await Promise.all(
+    Array.from({ length: 13 }, (_, i) =>
+      db.user.create({ data: { username: `f${i}`, usernameKey: `f${i}`, country: "ES", googleId: `f${i}`, invitedById: id } }),
+    ),
+  );
+  await Promise.all(friends.map((friend) => db.$transaction((tx) => rewardInviter(tx, friend.id), { maxWait: 10_000 })));
+  assert.deepEqual([(await me(ana)).balance, (await me(ana)).friends], [110, 10]);
 });

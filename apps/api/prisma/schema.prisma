@@ -35,8 +35,13 @@ model User {
   paints      Paint[]
   adViews     AdView[]
   devices     Device[]
+  /// Player whose link brought this one.
+  invitedById String?       @db.Uuid
+  invitedBy   User?         @relation("Invites", fields: [invitedById], references: [id], onDelete: SetNull)
+  invited     User[]        @relation("Invites")
 
   @@index([network])
+  @@index([invitedById])
 }
 
 /// Browser that has already opened an account, identified by a random cookie.

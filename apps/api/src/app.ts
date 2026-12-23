@@ -6,7 +6,7 @@ import { z } from "zod";
 import { COUNTRY_CODES } from "../../../shared/countries.ts";
 import type { PublicConfig } from "../../../shared/game.ts";
 import { assertHuman, canonicalEmail, type CaptchaOptions, isDisposable, networkOf } from "./abuse.ts";
-import { createAccounts, credit, SESSION_COOKIE as COOKIE, sha256, type Tx } from "./accounts.ts";
+import { createAccounts, credit, rewardInviter, SESSION_COOKIE as COOKIE, sha256, type Tx } from "./accounts.ts";
 import { type AdOptions, registerAds } from "./ads.ts";
 import type { Db } from "./db.ts";
 import { HttpError, isUniqueViolation } from "./errors.ts";
@@ -33,6 +33,8 @@ const guestBody = z.object({
   username: z.string().trim().normalize("NFKC").regex(/^[\p{L}\p{N}_.-]{3,20}$/u),
   country: z.string().refine((c) => COUNTRY_CODES.includes(c)),
   captcha: z.string().max(2048).optional(),
+  /** Name in the link that brought the player. */
+  invite: z.string().max(40).optional(),
 });
 const registerBody = guestBody.extend({ email, locale });
 const loginBody = z.object({ email, locale });
@@ -124,6 +126,21 @@ export async function buildApp(options: Options) {
     return count > 0;
   }
 
+  /** Only saved accounts invite: a guest's name can end up belonging to somebody else. */
+  async function inviterOf(name: string | undefined) {
+    if (!name) return null;
+    return db.user.findFirst({
+      where: { usernameKey: name.normalize("NFKC").toLowerCase(), OR: [{ googleId: { not: null } }, { email: { not: null } }] },
+      select: { id: true, username: true, country: true },
+    });
+  }
+
+  app.get<{ Params: { name: string } }>("/api/invite/:name", async (req) => {
+    const inviter = await inviterOf(req.params.name);
+    if (!inviter) throw new HttpError(404, "not_found");
+    return { username: inviter.username, country: inviter.country };
+  });
+
   async function mailLink(send: SendLink, user: { id: string; email: string }, lang: Locale) {
     // At most one live link per minute per account, so nobody can flood an inbox.
     const recent = await db.loginToken.findFirst({
@@ -191,11 +208,18 @@ export async function buildApp(options: Options) {
     if (captcha) await assertHuman(captcha, body.captcha);
     const usernameKey = body.username.toLowerCase();
     await releaseName(usernameKey);
+    const inviter = await inviterOf(body.invite);
     const device = deviceOf(req);
     try {
       const { userId, session } = await db.$transaction(async (tx) => {
         const { id } = await tx.user.create({
-          data: { username: body.username, usernameKey, country: body.country, verifiedAt: new Date() },
+          data: {
+            username: body.username,
+            usernameKey,
+            country: body.country,
+            verifiedAt: new Date(),
+            invitedById: inviter?.id,
+          },
         });
         await grantGifts(tx, id, sha256(device), networkOf(req.ip));
         return { userId: id, session: await openSession(tx, id, device) };
@@ -225,8 +249,10 @@ export async function buildApp(options: Options) {
       const data = { username: body.username, usernameKey, country: body.country, email: body.email, emailKey };
       let user = await db.user.findUnique({ where: { emailKey } });
       try {
-        if (!user) user = await db.user.create({ data });
-        else if (!user.verifiedAt) user = await db.user.update({ where: { id: user.id }, data });
+        if (!user) {
+          const inviter = await inviterOf(body.invite);
+          user = await db.user.create({ data: { ...data, invitedById: inviter?.id } });
+        } else if (!user.verifiedAt) user = await db.user.update({ where: { id: user.id }, data });
       } catch (error) {
         if (isUniqueViolation(error)) return reply.code(409).send({ error: "username_taken" });
         throw error;
@@ -258,7 +284,10 @@ export async function buildApp(options: Options) {
           where: { id: link.userId, verifiedAt: null },
           data: { verifiedAt: new Date() },
         });
-        if (activated.count) await grantGifts(tx, link.userId, sha256(device), networkOf(req.ip));
+        if (activated.count) {
+          await grantGifts(tx, link.userId, sha256(device), networkOf(req.ip));
+          await rewardInviter(tx, link.userId);
+        }
         return { userId: link.userId, session: await openSession(tx, link.userId, device) };
       });
       if (!opened) return reply.code(410).send({ error: "link_expired" });
@@ -291,7 +320,7 @@ export async function buildApp(options: Options) {
     };
     registerGoogle(app, { db, accounts, publicUrl, google, enter });
   }
-  await registerStory(app, { db, accounts, publicUrl, instagram });
+  if (instagram) await registerStory(app, { db, accounts, publicUrl, instagram });
   await registerGame(app, { db, accounts, assertStarted });
   if (ads) registerAds(app, { db, accounts, assertStarted, ads });
   if (stripe) await registerShop(app, { db, accounts, assertStarted, publicUrl, stripe });

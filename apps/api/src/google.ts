@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { Accounts } from "./accounts.ts";
+import { type Accounts, rewardInviter } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { isUniqueViolation } from "./errors.ts";
 
@@ -87,8 +87,12 @@ export function registerGoogle(app: FastifyInstance, { db, accounts, publicUrl, 
       return current && !accounts.isSaved(current) ? "existing" : "entered";
     }
     if (!current) return "unknown";
-    const { count } = await db.user.updateMany({ where: { id: current.id, googleId: null }, data: { googleId } });
-    return count ? "saved" : "other";
+    return db.$transaction(async (tx) => {
+      const { count } = await tx.user.updateMany({ where: { id: current.id, googleId: null }, data: { googleId } });
+      if (!count) return "other";
+      if (!accounts.isSaved(current)) await rewardInviter(tx, current.id);
+      return "saved";
+    });
   }
 
   app.get("/api/auth/google/callback", async (req, reply) => {

@@ -1,6 +1,6 @@
 import { dictionaries, type Key } from "./i18n.ts";
 
-export type Profile = { username: string; country: string; balance: number; gifts: boolean; saved: boolean; storyRewarded: boolean };
+export type Profile = { username: string; country: string; balance: number; gifts: boolean; saved: boolean; storyRewarded: boolean; friends: number };
 
 export class ApiError extends Error {
   readonly key: Key;

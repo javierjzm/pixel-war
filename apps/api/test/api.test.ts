@@ -51,7 +51,7 @@ async function enter() {
 test("register, activate and receive 10 once", async () => {
   const { res, session } = await enter();
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.json(), { username: "Ana", country: "ES", balance: 10, gifts: true, saved: true, storyRewarded: false });
+  assert.deepEqual(res.json(), { username: "Ana", country: "ES", balance: 10, gifts: true, saved: true, storyRewarded: false, friends: 0 });
   const me = await app.inject({ url: "/api/me", cookies: { session } });
   assert.equal(me.json().balance, 10);
   assert.equal((await post("/api/verify", { token: outbox[0]!.token })).statusCode, 410);
@@ -63,15 +63,6 @@ test("concurrent use of one link opens one session", async () => {
   const codes = (await Promise.all([1, 2, 3, 4].map(() => post("/api/verify", { token })))).map((r) => r.statusCode);
   assert.equal(codes.filter((c) => c === 200).length, 1);
   assert.equal((await db.user.findFirstOrThrow()).balance, 10);
-});
-
-test("story reward is paid once, even in parallel", async () => {
-  const { session } = await enter();
-  await Promise.all([1, 2, 3, 4].map(() => post("/api/rewards/story", undefined, session)));
-  const res = await post("/api/rewards/story", undefined, session);
-  assert.equal(res.json().balance, 20);
-  assert.equal(res.json().storyRewarded, true);
-  assert.equal((await post("/api/rewards/story")).statusCode, 401);
 });
 
 test("usernames are unique ignoring case; stale unverified ones are released", async () => {
@@ -146,9 +137,6 @@ test("a browser gets the gift once; later accounts play without it", async () =>
   assert.equal(first.json().balance, 10);
   assert.equal(second.json().balance, 0);
   assert.equal(second.json().gifts, false);
-  const story = await post("/api/rewards/story", undefined, cookieOf(second, "session"));
-  assert.equal(story.statusCode, 403);
-  assert.equal(story.json().error, "gift_limit");
   // Logging in to the first account from that browser changes nothing.
   outbox.length = 0;
   await db.loginToken.deleteMany();

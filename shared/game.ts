@@ -4,6 +4,9 @@ export const PAINT_PRICE_CENTS = 10;
 export const PACKS = [25, 50, 100] as const;
 export const MIN_PURCHASE = 10;
 export const MAX_PURCHASE = 1000;
+/** For each friend who comes through a player's link and saves the account. */
+export const INVITE_REWARD = 10;
+export const INVITES_PER_DAY = 10;
 export const AD_REWARD = 1;
 export const AD_COOLDOWN_SECONDS = 300;
 

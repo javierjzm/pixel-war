@@ -27,7 +27,7 @@ Después, cada despliegue es `./deploy.sh`: hace `git pull`, construye, migra y 
 
 ## Cuentas
 
-Se entra como invitado, con nombre, bandera y una cookie. "Continuar con Google" guarda la cuenta, y es obligatorio para comprar, ver anuncios y cobrar la story. Solo se guarda el identificador de Google, no el correo.
+Se entra como invitado, con nombre, bandera y una cookie. "Continuar con Google" guarda la cuenta, y es obligatorio para comprar, ver anuncios e invitar amigos. Solo se guarda el identificador de Google, no el correo.
 
 En Google Cloud: crear un cliente OAuth de tipo **aplicación web** con la redirección `https://<dominio>/api/auth/google/callback`, publicar la app ("In production") y rellenar `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`. No hace falta verificación: solo se pide la identidad.
 
@@ -45,9 +45,15 @@ Se activan al rellenar sus variables en `.env` (ver `.env.example`). Vacías, su
 
 PayPal conviene con la tarifa de micropagos (se solicita a PayPal). Para probarlo sin dinero real: credenciales de sandbox y `PAYPAL_API=https://api-m.sandbox.paypal.com`.
 
-## Story de Instagram
+## Invitaciones
 
-Sin configurar, las 10 pintadas se dan al pulsar Compartir. Configurado, el jugador menciona la cuenta en su story, recibe un código por mensaje y lo escribe en la web. Un premio por cuenta de Instagram.
+Cada jugador con cuenta guardada tiene su enlace, `/i/<nombre>`, y una imagen para su story con ese enlace. Gana 10 pintadas por cada amigo que entre por él, reciba el regalo de bienvenida y guarde su cuenta con Google, hasta 10 amigos cada 24 horas (`INVITE_REWARD` e `INVITES_PER_DAY` en `shared/game.ts`).
+
+El sticker del enlace lo pega el jugador: Instagram no deja ponerlo desde una web.
+
+## Mención en Instagram (opcional)
+
+Sin configurar, no aparece. Configurado, da otras 10 pintadas: el jugador menciona la cuenta en su story, recibe un código por mensaje y lo escribe en la web. Un premio por cuenta de Instagram.
 
 1. Cuenta de Instagram profesional y app en developers.facebook.com con **Instagram API with Instagram Login**.
 2. Permisos `instagram_business_basic` e `instagram_business_manage_messages`. Generar el token de la cuenta.

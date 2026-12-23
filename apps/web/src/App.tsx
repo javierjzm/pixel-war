@@ -7,6 +7,7 @@ import { Flag } from "./flags.tsx";
 import { Globe } from "./Globe.tsx";
 import { dictionaries, type Key, type Locale, LocaleContext } from "./i18n.ts";
 import { PixelsIcon } from "./icons.tsx";
+import { isInvite } from "./invite.ts";
 import { Privacy, Rules } from "./Legal.tsx";
 import { Link, navigate, usePath } from "./router.tsx";
 import { type Session, SessionContext } from "./session.ts";
@@ -85,7 +86,8 @@ export function App() {
 
   const show = (next: View) => {
     setView(next);
-    navigate("/");
+    // The invite address stays, so that "open in browser" from another app keeps it.
+    if (!isInvite(path)) navigate("/");
     requestAnimationFrame(() => scrollToForm("smooth"));
   };
   const logout = async () => {
