@@ -166,8 +166,12 @@ export function Enlist({ view, setView, token }: Props) {
   );
 }
 
+const readCode = () => new URLSearchParams(location.hash.slice(1)).get("codigo") ?? "";
+
 function ShareBox() {
-  const { me, setMe, started } = useSession();
+  const { me, setMe, started, config } = useSession();
+  const [code, setCode] = useState(readCode);
+  const [busy, setBusy] = useState(false);
   const { t, locale } = useT();
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<Key | null>(null);
@@ -193,25 +197,61 @@ function ShareBox() {
     };
   }, [username, country, locale, started]);
 
+  const done = me?.storyRewarded;
+  // With Instagram connected the reward needs a code; without it, sharing is enough.
+  const account = config?.instagram;
+  const needsCode = account && me?.gifts && !done;
+
+  async function claim(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      setMe(await api<Profile>("/rewards/story", { code }));
+      history.replaceState(null, "", location.pathname);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.key : "err_error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function share() {
     if (!file) return;
     setError(null);
     const sharing = shareStory(file);
     try {
-      if (me?.gifts) setMe(await api<Profile>("/rewards/story"));
+      if (me?.gifts && !account) setMe(await api<Profile>("/rewards/story"));
     } catch (e) {
       setError(e instanceof ApiError ? e.key : "err_error");
     }
     await sharing;
   }
 
-  const done = me?.storyRewarded;
-  const title = done ? "shareDone" : me && !me.gifts ? "share" : "shareTitle";
+  const title = done ? "shareDone" : me && !me.gifts ? "share" : account ? "storyTitle" : "shareTitle";
   return (
     <section className="share">
       <h3>{done ? <CheckIcon /> : <ShareIcon />}{t(title)}</h3>
-      <p>{t(me ? "shareNote" : "shareLocked")}</p>
+      {needsCode ? (
+        <ol>
+          <li>{t("storyStep1")}</li>
+          <li>{t("storyStep2")} <b>@{account}</b></li>
+          <li>{t("storyStep3")}</li>
+        </ol>
+      ) : (
+        <p>{t(me ? "shareNote" : "shareLocked")}</p>
+      )}
       <button type="button" className="secondary" disabled={!file} onClick={share}>{t("share")}</button>
+      {needsCode && (
+        <form className="code" onSubmit={claim}>
+          <label>
+            {t("storyCode")}
+            <input name="code" required maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="ABCD-2345" value={code} onChange={(e) => setCode(e.target.value)} />
+          </label>
+          <button className="secondary" disabled={busy}>{t("storyClaim")}</button>
+          <p>{t("storyPrivate").replace("{account}", account)}</p>
+        </form>
+      )}
       {error && <p className="error" role="alert">{t(error)}</p>}
     </section>
   );

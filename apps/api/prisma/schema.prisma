@@ -110,3 +110,20 @@ model AdView {
 
   @@index([userId, completedAt])
 }
+
+/// Code sent to an Instagram account that mentioned us in a story. One reward per Instagram account.
+model StoryClaim {
+  /// SHA-256 of the sender's Instagram identifier.
+  sender    String    @id
+  codeHash  String    @unique
+  expiresAt DateTime  @db.Timestamptz
+  claimedAt DateTime? @db.Timestamptz
+}
+
+/// Instagram tokens last 60 days: this keeps the renewed one.
+model InstagramToken {
+  /// SHA-256 of the token in .env that this one descends from.
+  source      String   @id
+  value       String
+  refreshedAt DateTime @default(now()) @db.Timestamptz
+}

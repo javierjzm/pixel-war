@@ -21,6 +21,10 @@ const schema = z.object({
   PAYPAL_CLIENT_ID: optional,
   PAYPAL_CLIENT_SECRET: optional,
   PAYPAL_API: z.preprocess((value) => value || undefined, z.url().default("https://api-m.paypal.com")),
+  INSTAGRAM_USERNAME: optional.transform((value) => value?.replace(/^@/, "")),
+  INSTAGRAM_ACCESS_TOKEN: optional,
+  INSTAGRAM_APP_SECRET: optional,
+  INSTAGRAM_VERIFY_TOKEN: optional,
   AD_VIDEO_URL: optional,
   AD_LINK_URL: optional,
   AD_SECONDS: integer(15, 5, 120),
@@ -41,6 +45,19 @@ export const stripeOptions = (config: Config) =>
 export const paypalOptions = (config: Config) =>
   config.PAYPAL_CLIENT_ID && config.PAYPAL_CLIENT_SECRET
     ? { api: config.PAYPAL_API, clientId: config.PAYPAL_CLIENT_ID, secret: config.PAYPAL_CLIENT_SECRET }
+    : null;
+
+export const instagramOptions = (config: Config) =>
+  config.INSTAGRAM_USERNAME &&
+  config.INSTAGRAM_ACCESS_TOKEN &&
+  config.INSTAGRAM_APP_SECRET &&
+  config.INSTAGRAM_VERIFY_TOKEN
+    ? {
+        username: config.INSTAGRAM_USERNAME,
+        accessToken: config.INSTAGRAM_ACCESS_TOKEN,
+        appSecret: config.INSTAGRAM_APP_SECRET,
+        verifyToken: config.INSTAGRAM_VERIFY_TOKEN,
+      }
     : null;
 
 export const captchaOptions = (config: Config) =>

@@ -15,4 +15,6 @@ export type PublicConfig = {
   ads: { dailyLimit: number } | null;
   /** Turnstile site key, or null when sign-up has no captcha. */
   captcha: string | null;
+  /** Instagram account to mention in a story, or null when stories are not checked. */
+  instagram: string | null;
 };

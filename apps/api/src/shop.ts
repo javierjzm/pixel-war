@@ -5,6 +5,7 @@ import { MAX_PURCHASE, MIN_PURCHASE, PAINT_PRICE_CENTS } from "../../../shared/g
 import { type Accounts, credit } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { useRawJson } from "./rawJson.ts";
 
 export type StripeOptions = { secretKey: string; webhookSecret: string };
 type Options = { db: Db; accounts: Accounts; assertStarted: () => void; publicUrl: string; stripe: StripeOptions };
@@ -51,10 +52,7 @@ export async function registerShop(app: FastifyInstance, options: Options) {
 
   // Own scope: signature checks need the raw body.
   await app.register(async (scope) => {
-    scope.removeAllContentTypeParsers();
-    scope.addContentTypeParser("application/json", { parseAs: "buffer", bodyLimit: 1_048_576 }, (_req, body, done) =>
-      done(null, body),
-    );
+    useRawJson(scope);
     scope.post("/api/shop/webhook", { config: { rateLimit: false } }, async (req) => {
       let event: Stripe.Event;
       try {

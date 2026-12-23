@@ -113,6 +113,11 @@ h1, h2 { font-family: var(--display); font-weight: 700; line-height: .93; }
 .share { margin-top: 26px; padding: 18px; background: #1a2b25; border: 1px solid #35503a; border-radius: 10px; }
 .share h3 { display: flex; align-items: center; gap: 10px; font-size: 16px; line-height: 1.3; color: var(--lime); }
 .share p { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.share ol { margin: 10px 0 0; padding-left: 20px; font-size: 14px; color: var(--muted); }
+.share li { margin-bottom: 6px; }
+.share li b { color: var(--text); }
+.share .code { margin-top: 14px; padding-top: 2px; border-top: 1px solid #35503a; }
+.share .code input { font-family: var(--mono); text-transform: uppercase; }
 .share .error { color: #ffb09c; }
 .legal { display: flex; gap: 22px; margin-top: 20px; font-size: 13px; color: var(--muted); }
 .legal a { text-decoration: none; }

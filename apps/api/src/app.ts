@@ -15,6 +15,7 @@ import { Prisma } from "./generated/prisma/client.ts";
 import type { Locale, SendLink } from "./mail.ts";
 import { type PayPalOptions, registerPayPal } from "./paypal.ts";
 import { registerShop, type StripeOptions } from "./shop.ts";
+import { type InstagramOptions, registerStory } from "./story.ts";
 
 const HOUR = 3_600_000;
 const LINK_TTL = 24 * HOUR;
@@ -23,7 +24,6 @@ const DEVICE_COOKIE = "device";
 const DEVICE_TTL = 365 * 24 * HOUR;
 const GIFT_WINDOW = 24 * HOUR;
 const SIGNUP_REWARD = 10;
-const STORY_REWARD = 10;
 
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const locale = z.enum(["es", "en"]).default("es");
@@ -48,6 +48,7 @@ type Options = {
   startsAt: Date;
   stripe?: StripeOptions | null;
   paypal?: PayPalOptions | null;
+  instagram?: InstagramOptions | null;
   ads?: AdOptions | null;
   captcha?: CaptchaOptions | null;
   /** Accounts per network and day that receive the free paints. */
@@ -58,7 +59,7 @@ type Options = {
 
 export async function buildApp(options: Options) {
   const { db, sendLink, publicUrl, startsAt, stripe = null, paypal = null, ads = null, captcha = null } = options;
-  const { giftsPerNetwork = 4, logger = false, rateLimits = true } = options;
+  const { instagram = null, giftsPerNetwork = 4, logger = false, rateLimits = true } = options;
   const accounts = createAccounts(db);
   const assertStarted = () => {
     if (Date.now() < startsAt.getTime()) throw new HttpError(403, "not_started");
@@ -146,6 +147,7 @@ export async function buildApp(options: Options) {
     shop: stripe || paypal ? { paypal: paypal !== null, card: stripe !== null } : null,
     ads: ads && { dailyLimit: ads.dailyLimit },
     captcha: captcha && captcha.siteKey,
+    instagram: instagram && instagram.username,
   }));
 
   app.post("/api/register", mailLimit, async (req, reply) => {
@@ -224,15 +226,7 @@ export async function buildApp(options: Options) {
     return reply.clearCookie(COOKIE, cookieOptions).code(204).send();
   });
 
-  app.post("/api/rewards/story", async (req) => {
-    const user = await accounts.requireUser(req);
-    if (!user.gifts) throw new HttpError(403, "gift_limit");
-    await db.$transaction((tx) =>
-      credit(tx, { key: `story:${user.id}`, userId: user.id, amount: STORY_REWARD, reason: "story" }),
-    );
-    return accounts.profile(user.id);
-  });
-
+  await registerStory(app, { db, accounts, publicUrl, instagram });
   await registerGame(app, { db, accounts, assertStarted });
   if (ads) registerAds(app, { db, accounts, assertStarted, ads });
   if (stripe) await registerShop(app, { db, accounts, assertStarted, publicUrl, stripe });

@@ -37,6 +37,19 @@ Se activan al rellenar sus variables en `.env` (ver `.env.example`). Vacías, su
 
 PayPal conviene con la tarifa de micropagos (se solicita a PayPal). Para probarlo sin dinero real: credenciales de sandbox y `PAYPAL_API=https://api-m.sandbox.paypal.com`.
 
+## Story de Instagram
+
+Sin configurar, las 10 pintadas se dan al pulsar Compartir. Configurado, el jugador menciona la cuenta en su story, recibe un código por mensaje y lo escribe en la web. Un premio por cuenta de Instagram.
+
+1. Cuenta de Instagram profesional y app en developers.facebook.com con **Instagram API with Instagram Login**.
+2. Permisos `instagram_business_basic` e `instagram_business_manage_messages`. Generar el token de la cuenta.
+3. Rellenar las cuatro variables `INSTAGRAM_*` y desplegar. El token se renueva solo.
+4. Webhook `https://<dominio>/api/instagram/webhook`, campo `messages`, con el mismo `INSTAGRAM_VERIFY_TOKEN`.
+5. Activar los avisos de la cuenta y publicar la app (modo Live):
+   `curl -X POST "https://graph.instagram.com/v27.0/me/subscribed_apps?subscribed_fields=messages" -H "Authorization: Bearer TOKEN"`
+
+Las menciones de perfiles privados solo llegan si ese perfil sigue a la cuenta del juego.
+
 ## Multicuentas
 
 - Un correo real, una cuenta: se ignoran los alias (`ana+1@`, puntos de Gmail) y se rechazan los correos temporales (`npm run update:disposable` actualiza la lista).
