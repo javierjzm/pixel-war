@@ -14,6 +14,16 @@ import { WorldMap } from "./WorldMap.tsx";
 
 const Game = lazy(() => import("./Game.tsx"));
 
+/** What happened at Google, told by the API in the address. */
+function readOutcome(): Key | null {
+  const params = new URLSearchParams(location.search);
+  const key = `google_${params.get("google")}`;
+  if (!params.has("google")) return null;
+  history.replaceState(null, "", location.pathname);
+  return key in dictionaries.es ? (key as Key) : "google_error";
+}
+const outcome = readOutcome();
+
 const readToken = () => new URLSearchParams(location.hash.slice(1)).get("entrar");
 const initialLocale = (): Locale => {
   const saved = localStorage.getItem("locale");
@@ -31,6 +41,7 @@ export function App() {
   const [me, setMe] = useState<Profile | null>(null);
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [started, setStarted] = useState(false);
+  const [flash, setFlash] = useState(outcome);
   const startsAt = Date.parse(config?.startsAt ?? DEFAULT_START);
   const t = (key: Key) => dictionaries[locale][key];
 
@@ -78,6 +89,7 @@ export function App() {
     requestAnimationFrame(() => scrollToForm("smooth"));
   };
   const logout = async () => {
+    if (me && !me.saved && !confirm(t("logoutGuest"))) return;
     await api("/logout").catch(() => {});
     setMe(null);
     setView("register");
@@ -145,6 +157,9 @@ export function App() {
             </select>
           </div>
         </header>
+        {flash && (
+          <p className="flash panel" role="status">{t(flash)}<button type="button" className="link" onClick={() => setFlash(null)}>{t("close")}</button></p>
+        )}
         {page}
         <footer>Pixel World War I</footer>
       </SessionContext>

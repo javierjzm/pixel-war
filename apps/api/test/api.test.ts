@@ -14,6 +14,7 @@ const app = await buildApp({
   publicUrl: "http://localhost",
   startsAt: new Date(),
   rateLimits: false,
+  giftsPerNetwork: 4,
   sendLink: async (to, link) => {
     outbox.push({ to, token: link.split("#entrar=")[1]! });
   },
@@ -50,7 +51,7 @@ async function enter() {
 test("register, activate and receive 10 once", async () => {
   const { res, session } = await enter();
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.json(), { username: "Ana", country: "ES", balance: 10, gifts: true, storyRewarded: false });
+  assert.deepEqual(res.json(), { username: "Ana", country: "ES", balance: 10, gifts: true, saved: true, storyRewarded: false });
   const me = await app.inject({ url: "/api/me", cookies: { session } });
   assert.equal(me.json().balance, 10);
   assert.equal((await post("/api/verify", { token: outbox[0]!.token })).statusCode, 410);

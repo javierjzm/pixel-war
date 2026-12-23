@@ -1,8 +1,19 @@
-# Local extras: Postgres on localhost:5433 and Mailpit (inbox at http://localhost:8025).
+# Local extras: Postgres on localhost:5433, a stand-in for Google sign-in on localhost:4011
+# and Mailpit (inbox at http://localhost:8025).
 services:
   db:
     ports: ["127.0.0.1:5433:5432"]
     volumes: ["./docker/create-test-db.sql:/docker-entrypoint-initdb.d/test.sql:ro"]
+  api:
+    environment:
+      GOOGLE_AUTH_URL: http://localhost:4011/auth
+      GOOGLE_TOKEN_URL: http://google-dev:4011/token
+  google-dev:
+    image: node:24-alpine
+    command: ["node", "/google-dev.mjs"]
+    init: true
+    ports: ["127.0.0.1:4011:4011"]
+    volumes: ["./docker/google-dev.mjs:/google-dev.mjs:ro"]
   mailpit:
     image: axllent/mailpit:latest
     ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]

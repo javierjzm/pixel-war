@@ -1,5 +1,4 @@
 import nodemailer from "nodemailer";
-import type { Config } from "./config.ts";
 
 export type Locale = "es" | "en";
 export type SendLink = (to: string, link: string, locale: Locale) => Promise<void>;
@@ -19,12 +18,12 @@ const copy = {
   },
 };
 
-export function createMailer(config: Config): SendLink {
-  const transport = nodemailer.createTransport(config.SMTP_URL);
+export function createMailer({ url, from }: { url: string; from: string }): SendLink {
+  const transport = nodemailer.createTransport(url);
   return async (to, link, locale) => {
     const t = copy[locale];
     await transport.sendMail({
-      from: config.MAIL_FROM,
+      from,
       to,
       subject: t.subject,
       text: `${t.intro}\n\n${link}\n\n${t.outro}`,

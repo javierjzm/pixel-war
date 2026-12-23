@@ -54,7 +54,7 @@ export async function registerStory(app: FastifyInstance, { db, accounts, public
   const limit = { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } };
 
   app.post("/api/rewards/story", limit, async (req) => {
-    const user = await accounts.requireUser(req);
+    const user = await accounts.requireSaved(req);
     if (!user.gifts) throw new HttpError(403, "gift_limit");
     const code = instagram && claimBody.parse(req.body).code;
     const key = `story:${user.id}`;

@@ -1,13 +1,24 @@
 import { buildApp } from "./app.ts";
-import { adOptions, captchaOptions, instagramOptions, loadConfig, paypalOptions, stripeOptions } from "./config.ts";
+import {
+  adOptions,
+  captchaOptions,
+  googleOptions,
+  instagramOptions,
+  loadConfig,
+  mailOptions,
+  paypalOptions,
+  stripeOptions,
+} from "./config.ts";
 import { createDb } from "./db.ts";
 import { createMailer } from "./mail.ts";
 
 const config = loadConfig();
+const mail = mailOptions(config);
 const db = createDb(config.DATABASE_URL);
 const app = await buildApp({
   db,
-  sendLink: createMailer(config),
+  sendLink: mail && createMailer(mail),
+  google: googleOptions(config),
   publicUrl: config.PUBLIC_URL,
   startsAt: config.GAME_START,
   stripe: stripeOptions(config),

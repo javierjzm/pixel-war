@@ -34,7 +34,7 @@ export function registerAds(app: FastifyInstance, { db, accounts, assertStarted,
 
   app.post("/api/ads/start", async (req) => {
     assertStarted();
-    const user = await accounts.requireUser(req);
+    const user = await accounts.requireSaved(req);
     if ((await status(db, user.id)).waitSeconds) throw new HttpError(429, "ad_wait");
     await db.adView.deleteMany({ where: { userId: user.id, completedAt: null } });
     const view = await db.adView.create({ data: { userId: user.id } });

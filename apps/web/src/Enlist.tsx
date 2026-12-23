@@ -4,6 +4,7 @@ import { api, ApiError, type Profile } from "./api.ts";
 import { Flag } from "./flags.tsx";
 import { countryName, type Key, useT } from "./i18n.ts";
 import { CheckIcon, ShareIcon } from "./icons.tsx";
+import { GoogleButton, InAppWarning } from "./Google.tsx";
 import { Link } from "./router.tsx";
 import { useSession } from "./session.ts";
 import { createStory, shareStory } from "./share.ts";
@@ -24,6 +25,7 @@ export function Enlist({ view, setView, token }: Props) {
   const { t, locale } = useT();
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [byEmail, setByEmail] = useState(false);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [country, setCountry] = useState(defaultCountry);
@@ -63,7 +65,12 @@ export function Enlist({ view, setView, token }: Props) {
       else {
         if (config?.captcha && !captcha) throw new ApiError("captcha");
         try {
-          await api("/register", { username, email, country, locale, captcha: captcha ?? undefined });
+          const player = { username, country, captcha: captcha ?? undefined };
+          if (byEmail) await api("/register", { ...player, email, locale });
+          else {
+            setMe(await api<Profile>("/guest", player));
+            return setView("profile");
+          }
         } catch (e) {
           setAttempt((n) => n + 1);
           throw e;
@@ -96,6 +103,13 @@ export function Enlist({ view, setView, token }: Props) {
         <p className="player"><Flag code={me.country} /><span><small>{t("yourFlag")}: {countryName(me.country, locale)}</small><strong>{me.username}</strong></span></p>
         <p className="balance"><b>{me.balance}</b> {t(started ? "balanceLive" : "balance")}</p>
         <p className="muted">{t(!me.gifts ? "giftLimit" : started ? "giftNoteLive" : "giftNote")}</p>
+        {!me.saved && config?.google && (
+          <div className="save">
+            <p>{t("saveNote")}</p>
+            <InAppWarning />
+            <GoogleButton />
+          </div>
+        )}
         {started && <Link className="primary button" href="/mapa">{t("enterMap")}</Link>}
       </>
     );
@@ -121,10 +135,17 @@ export function Enlist({ view, setView, token }: Props) {
     content = (
       <form onSubmit={submit}>
         <h2>{t("login")}</h2>
-        <p className="muted">{t("loginNote")}</p>
-        {emailField}
-        {alert}
-        <button className="primary" disabled={busy}>{t(busy ? "sending" : "loginSubmit")}</button>
+        <p className="muted">{t("loginGoogle")}</p>
+        <InAppWarning />
+        {config?.google && <GoogleButton />}
+        {config?.email && (
+          <>
+            <p className="muted">{t("loginNote")}</p>
+            {emailField}
+            {alert}
+            <button className="primary" disabled={busy}>{t(busy ? "sending" : "loginSubmit")}</button>
+          </>
+        )}
         <button type="button" className="secondary" onClick={() => setView("register")}>{t("back")}</button>
       </form>
     );
@@ -134,12 +155,13 @@ export function Enlist({ view, setView, token }: Props) {
         <h2>{t("enlist")}</h2>
         <p className="gift">{t("gift")}</p>
         <p className="muted">{t(started ? "giftNoteLive" : "giftNote")}</p>
+        <InAppWarning />
         <hr />
         <label>
           {t("username")}
           <input name="username" autoComplete="username" required minLength={3} maxLength={20} placeholder={t("usernamePlaceholder")} value={username} onChange={(e) => setUsername(e.target.value)} />
         </label>
-        {emailField}
+        {byEmail && emailField}
         <label>
           {t("flag")}
           <span className="select">
@@ -152,7 +174,8 @@ export function Enlist({ view, setView, token }: Props) {
         {config?.captcha && <Turnstile key={attempt} siteKey={config.captcha} locale={locale} onToken={setCaptcha} onError={() => setError("err_captcha")} />}
         {alert}
         <button className="primary" disabled={busy}>{t(busy ? "sending" : "submit")}</button>
-        <p className="muted small">{t("mailNote")}</p>
+        <p className="muted small">{t(byEmail ? "mailNote" : "guestNote")}</p>
+        {config?.email && <button type="button" className="link" onClick={() => setByEmail(!byEmail)}>{t(byEmail ? "useGuest" : "useEmail")}</button>}
       </form>
     );
   }
@@ -200,7 +223,8 @@ function ShareBox() {
   const done = me?.storyRewarded;
   // With Instagram connected the reward needs a code; without it, sharing is enough.
   const account = config?.instagram;
-  const needsCode = account && me?.gifts && !done;
+  const needsCode = account && me?.saved && me.gifts && !done;
+  const needsSave = me && !me.saved && me.gifts;
 
   async function claim(event: FormEvent) {
     event.preventDefault();
@@ -221,7 +245,7 @@ function ShareBox() {
     setError(null);
     const sharing = shareStory(file);
     try {
-      if (me?.gifts && !account) setMe(await api<Profile>("/rewards/story"));
+      if (me?.saved && me.gifts && !account) setMe(await api<Profile>("/rewards/story"));
     } catch (e) {
       setError(e instanceof ApiError ? e.key : "err_error");
     }
@@ -239,7 +263,7 @@ function ShareBox() {
           <li>{t("storyStep3")}</li>
         </ol>
       ) : (
-        <p>{t(me ? "shareNote" : "shareLocked")}</p>
+        <p>{t(needsSave ? "shareSave" : me ? "shareNote" : "shareLocked")}</p>
       )}
       <button type="button" className="secondary" disabled={!file} onClick={share}>{t("share")}</button>
       {needsCode && (

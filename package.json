@@ -9,7 +9,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev:services": "docker compose --env-file .env.dev -f compose.yaml -f compose.dev.yaml up -d db mailpit",
+    "dev:services": "docker compose --env-file .env.dev -f compose.yaml -f compose.dev.yaml up -d db mailpit google-dev",
     "dev:api": "npm run dev -w api",
     "dev:web": "npm run dev -w web",
     "typecheck": "npm run typecheck --workspaces",

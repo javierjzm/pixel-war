@@ -22,13 +22,13 @@ export async function registerShop(app: FastifyInstance, options: Options) {
 
   app.post("/api/shop/checkout", async (req) => {
     assertStarted();
-    const user = await accounts.requireUser(req);
+    const user = await accounts.requireSaved(req);
     const { quantity, locale } = checkoutBody.parse(req.body);
     try {
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         locale,
-        customer_email: user.email,
+        ...(user.email && { customer_email: user.email }),
         line_items: [
           {
             quantity,

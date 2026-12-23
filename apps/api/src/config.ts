@@ -10,8 +10,12 @@ const integer = (fallback: number, min: number, max: number) =>
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
   PUBLIC_URL: z.url().transform((u) => u.replace(/\/+$/, "")),
-  SMTP_URL: z.string().min(1),
-  MAIL_FROM: z.string().min(1),
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
+  GOOGLE_AUTH_URL: z.url().default("https://accounts.google.com/o/oauth2/v2/auth"),
+  GOOGLE_TOKEN_URL: z.url().default("https://oauth2.googleapis.com/token"),
+  SMTP_URL: optional,
+  MAIL_FROM: optional,
   PORT: z.coerce.number().default(3000),
   GAME_START: optional
     .transform((value) => new Date(value ?? DEFAULT_START))
@@ -31,11 +35,24 @@ const schema = z.object({
   AD_DAILY_LIMIT: integer(15, 1, 100),
   TURNSTILE_SITE_KEY: optional,
   TURNSTILE_SECRET_KEY: optional,
-  GIFTS_PER_NETWORK: integer(4, 1, 10_000),
+  GIFTS_PER_NETWORK: integer(15, 1, 10_000),
 });
 
 export type Config = z.infer<typeof schema>;
 export const loadConfig = (): Config => schema.parse(process.env);
+
+export const googleOptions = (config: Config) =>
+  config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET
+    ? {
+        clientId: config.GOOGLE_CLIENT_ID,
+        clientSecret: config.GOOGLE_CLIENT_SECRET,
+        authUrl: config.GOOGLE_AUTH_URL,
+        tokenUrl: config.GOOGLE_TOKEN_URL,
+      }
+    : null;
+
+export const mailOptions = (config: Config) =>
+  config.SMTP_URL && config.MAIL_FROM ? { url: config.SMTP_URL, from: config.MAIL_FROM } : null;
 
 export const stripeOptions = (config: Config) =>
   config.STRIPE_SECRET_KEY && config.STRIPE_WEBHOOK_SECRET

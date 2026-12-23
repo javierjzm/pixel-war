@@ -13,6 +13,9 @@ export type PublicConfig = {
   /** Payment methods on offer, or null when nothing is for sale. */
   shop: { paypal: boolean; card: boolean } | null;
   ads: { dailyLimit: number } | null;
+  /** Ways to save an account and get back into it. */
+  google: boolean;
+  email: boolean;
   /** Turnstile site key, or null when sign-up has no captcha. */
   captcha: string | null;
   /** Instagram account to mention in a story, or null when stories are not checked. */

@@ -103,6 +103,11 @@ h1, h2 { font-family: var(--display); font-weight: 700; line-height: .93; }
 .primary:hover:enabled { background: #e6fb8a; }
 .secondary { margin-top: 12px; padding: 8px 32px; font-size: 14px; background: #142434; border: 1px solid var(--line); }
 .secondary:hover:enabled { background: #1f3547; }
+.google { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 14px; padding: 13px; font-weight: 600; color: #1f1f1f; text-decoration: none; background: #fff; border-radius: 8px; }
+.google:hover { background: #e8eef5; }
+.save { margin-top: 18px; padding: 16px; font-size: 14px; background: var(--field); border: 1px solid var(--line); border-radius: 10px; }
+.in-app { margin-top: 14px; padding: 12px 14px; font-size: 14px; color: #ffe0a8; background: #33270f; border: 1px solid #6b5220; border-radius: 8px; }
+.flash { display: flex; justify-content: space-between; align-items: center; gap: 16px; max-width: 1512px; margin: 16px auto 0; width: calc(100% - 40px); padding: 12px 18px; }
 .captcha { min-height: 65px; margin-top: 18px; }
 .error { margin-top: 12px; color: #ffb09c; }
 .player { display: flex; align-items: center; gap: 14px; }

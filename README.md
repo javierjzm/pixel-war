@@ -7,7 +7,7 @@ React + Vite (`apps/web`), Fastify + Prisma (`apps/api`), PostgreSQL, Caddy. Dis
 ```sh
 npm install
 npm run generate -w api
-npm run dev:services          # Postgres en :5433, Mailpit en http://localhost:8025
+npm run dev:services          # Postgres en :5433, Google de pruebas en :4011, Mailpit en :8025
 npm run migrate:dev -w api
 npm run seed                  # opcional: mapa de demostración
 npm run dev:api               # terminal 1
@@ -23,7 +23,15 @@ Después, cada despliegue es `./deploy.sh`: hace `git pull`, construye, migra y 
 
 - Cloudflare en modo SSL **Full (strict)**. Caddy obtiene el certificado solo.
 - En el firewall de Hetzner, abrir 22, 80 y 443. Limitar 80 y 443 a las IP de Cloudflare.
-- Hetzner bloquea por defecto los puertos 25 y 465 de salida: usar SMTP por el 587.
+- Hetzner bloquea por defecto los puertos 25 y 465 de salida: si activas el correo, SMTP por el 587.
+
+## Cuentas
+
+Se entra como invitado, con nombre, bandera y una cookie. "Continuar con Google" guarda la cuenta, y es obligatorio para comprar, ver anuncios y cobrar la story. Solo se guarda el identificador de Google, no el correo.
+
+En Google Cloud: crear un cliente OAuth de tipo **aplicación web** con la redirección `https://<dominio>/api/auth/google/callback`, publicar la app ("In production") y rellenar `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`. No hace falta verificación: solo se pide la identidad.
+
+El registro por correo sigue programado. Se activa al rellenar `SMTP_URL`.
 
 ## Mapa
 
@@ -52,9 +60,10 @@ Las menciones de perfiles privados solo llegan si ese perfil sigue a la cuenta d
 
 ## Multicuentas
 
-- Un correo real, una cuenta: se ignoran los alias (`ana+1@`, puntos de Gmail) y se rechazan los correos temporales (`npm run update:disposable` actualiza la lista).
+- Una cuenta de Google, una cuenta de juego.
+- Con el registro por correo: se ignoran los alias (`ana+1@`, puntos de Gmail) y se rechazan los correos temporales (`npm run update:disposable` actualiza la lista).
 - Cloudflare Turnstile en el registro, al rellenar `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`.
-- Las 20 pintadas gratis se dan una vez por navegador y a `GIFTS_PER_NETWORK` cuentas por IP cada 24 h. El resto puede jugar, sin regalo. Las redes móviles comparten IP: conviene subirlo en el lanzamiento.
+- Las 20 pintadas gratis se dan una vez por navegador y a `GIFTS_PER_NETWORK` cuentas por IP cada 24 h. El resto puede jugar, sin regalo. Las redes móviles comparten IP: no conviene bajarlo mucho.
 
 ## Backups
 

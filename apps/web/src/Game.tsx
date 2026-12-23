@@ -3,8 +3,10 @@ import { COUNTRY_CODES } from "../../../shared/countries.ts";
 import { Ads } from "./Ads.tsx";
 import { api, ApiError, get, type Profile } from "./api.ts";
 import { Flag } from "./flags.tsx";
+import { GoogleButton, InAppWarning } from "./Google.tsx";
 import { countryName, type Key, useT } from "./i18n.ts";
-import { BackIcon, CloseIcon, FullscreenIcon, PlayIcon, SearchIcon } from "./icons.tsx";
+import { BackIcon, CheckIcon, CloseIcon, FullscreenIcon, PlayIcon, SearchIcon } from "./icons.tsx";
+import { Modal } from "./Modal.tsx";
 import { MapView } from "./mapView.ts";
 import { Ranking } from "./Ranking.tsx";
 import { Link, navigate, usePath } from "./router.tsx";
@@ -82,14 +84,14 @@ function MapPage({ store }: { store: GameStore }) {
   const [tile, setTile] = useState<number | null>(null);
   const [pickable, setPickable] = useState(false);
   const [paintMode, setPaintMode] = useState(false);
-  const [modal, setModal] = useState<"shop" | "ads" | null>(null);
+  const [modal, setModal] = useState<"shop" | "ads" | "save" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<Key | null>(null);
 
   const canPaint = started && me !== null;
   const openModal = (next: "shop" | "ads") => {
     setError(null);
-    setModal(next);
+    setModal(me?.saved ? next : "save");
   };
 
   async function paint(target: number) {
@@ -259,6 +261,13 @@ function MapPage({ store }: { store: GameStore }) {
 
       {modal === "shop" && me && <Shop me={me} onClose={() => setModal(null)} />}
       {modal === "ads" && me && <Ads onClose={() => setModal(null)} />}
+      {modal === "save" && (
+        <Modal title={t("saveTitle")} icon={<CheckIcon />} onClose={() => setModal(null)}>
+          <p className="muted">{t("saveFirst")}</p>
+          <InAppWarning />
+          {config?.google && <GoogleButton />}
+        </Modal>
+      )}
     </main>
   );
 }

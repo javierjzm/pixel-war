@@ -20,8 +20,10 @@ services:
     environment:
       DATABASE_URL: postgresql://pixelwar:${POSTGRES_PASSWORD}@db:5432/pixelwar
       PUBLIC_URL: ${PUBLIC_URL:?set it in .env}
-      SMTP_URL: ${SMTP_URL:?set it in .env}
-      MAIL_FROM: ${MAIL_FROM:?set it in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       GAME_START: ${GAME_START:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}

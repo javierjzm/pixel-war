@@ -117,7 +117,7 @@ export async function registerPayPal(app: FastifyInstance, options: Options) {
 
   app.post("/api/shop/paypal", async (req) => {
     assertStarted();
-    const user = await accounts.requireUser(req);
+    const user = await accounts.requireSaved(req);
     const { quantity, locale } = checkoutBody.parse(req.body);
     try {
       const res = await call("POST", "/v2/checkout/orders", {

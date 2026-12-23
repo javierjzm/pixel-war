@@ -14,9 +14,12 @@ model User {
   username    String
   /// Lowercased username, so "Ana" and "ana" cannot coexist.
   usernameKey String        @unique
-  email       String        @unique
+  /// Null for guests and for players who saved their account with Google.
+  email       String?       @unique
   /// Mailbox without aliases (see canonicalEmail): one account per person.
-  emailKey    String        @unique
+  emailKey    String?       @unique
+  /// Google's permanent identifier ("sub").
+  googleId    String?       @unique
   country     String        @db.Char(2)
   balance     Int           @default(0)
   verifiedAt  DateTime?     @db.Timestamptz
