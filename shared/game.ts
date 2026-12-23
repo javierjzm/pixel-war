@@ -12,4 +12,6 @@ export type PublicConfig = {
   now: string;
   shop: boolean;
   ads: { dailyLimit: number } | null;
+  /** Turnstile site key, or null when sign-up has no captcha. */
+  captcha: string | null;
 };

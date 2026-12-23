@@ -29,6 +29,9 @@ services:
       AD_LINK_URL: ${AD_LINK_URL:-}
       AD_SECONDS: ${AD_SECONDS:-}
       AD_DAILY_LIMIT: ${AD_DAILY_LIMIT:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      GIFTS_PER_NETWORK: ${GIFTS_PER_NETWORK:-}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 10s

@@ -35,6 +35,12 @@ Las banderas del mapa se empaquetan con `npm run build:flags` (repetir al añadi
 
 Se activan al rellenar sus variables en `.env` (ver `.env.example`). Vacías, sus botones no aparecen.
 
+## Multicuentas
+
+- Un correo real, una cuenta: se ignoran los alias (`ana+1@`, puntos de Gmail) y se rechazan los correos temporales (`npm run update:disposable` actualiza la lista).
+- Cloudflare Turnstile en el registro, al rellenar `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`.
+- Las 20 pintadas gratis se dan una vez por navegador y a `GIFTS_PER_NETWORK` cuentas por IP cada 24 h. El resto puede jugar, sin regalo. Las redes móviles comparten IP: conviene subirlo en el lanzamiento.
+
 ## Backups
 
 El servicio `backup` guarda una copia en `./backups` al arrancar y cada 24 h, durante 14 días. Con `BACKUP_REMOTE` la sube también fuera.

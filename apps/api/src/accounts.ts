@@ -40,6 +40,7 @@ export function createAccounts(db: Db) {
       username: user.username,
       country: user.country,
       balance: user.balance,
+      gifts: user.gifts,
       storyRewarded: user.ledger.length > 0,
     };
   }

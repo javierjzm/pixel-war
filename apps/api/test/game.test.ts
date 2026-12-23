@@ -34,8 +34,9 @@ after(async () => {
 });
 
 async function player(name: string, country: string, balance: number) {
+  const email = `${name}@example.com`;
   const user = await db.user.create({
-    data: { username: name, usernameKey: name.toLowerCase(), email: `${name}@example.com`, country, balance },
+    data: { username: name, usernameKey: name.toLowerCase(), email, emailKey: email, country, balance },
   });
   await db.session.create({
     data: { hash: sha256(name), userId: user.id, expiresAt: new Date(Date.now() + 60_000) },

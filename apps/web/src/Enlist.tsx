@@ -7,6 +7,7 @@ import { CheckIcon, ShareIcon } from "./icons.tsx";
 import { Link } from "./router.tsx";
 import { useSession } from "./session.ts";
 import { createStory, shareStory } from "./share.ts";
+import { Turnstile } from "./Turnstile.tsx";
 
 export type View = "register" | "login" | "activate" | "profile";
 type Props = {
@@ -19,8 +20,10 @@ const region = new Intl.Locale(navigator.language).region ?? "";
 const defaultCountry = COUNTRY_CODES.includes(region) ? region : "ES";
 
 export function Enlist({ view, setView, token }: Props) {
-  const { me, setMe, started } = useSession();
+  const { me, setMe, started, config } = useSession();
   const { t, locale } = useT();
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [country, setCountry] = useState(defaultCountry);
@@ -57,7 +60,15 @@ export function Enlist({ view, setView, token }: Props) {
     event.preventDefault();
     void run(async () => {
       if (view === "login") await api("/login", { email, locale });
-      else await api("/register", { username, email, country, locale });
+      else {
+        if (config?.captcha && !captcha) throw new ApiError("captcha");
+        try {
+          await api("/register", { username, email, country, locale, captcha: captcha ?? undefined });
+        } catch (e) {
+          setAttempt((n) => n + 1);
+          throw e;
+        }
+      }
       setSent(true);
     });
   };
@@ -84,7 +95,7 @@ export function Enlist({ view, setView, token }: Props) {
         <h2>{t("welcome")}</h2>
         <p className="player"><Flag code={me.country} /><span><small>{t("yourFlag")}: {countryName(me.country, locale)}</small><strong>{me.username}</strong></span></p>
         <p className="balance"><b>{me.balance}</b> {t(started ? "balanceLive" : "balance")}</p>
-        <p className="muted">{t(started ? "giftNoteLive" : "giftNote")}</p>
+        <p className="muted">{t(!me.gifts ? "giftLimit" : started ? "giftNoteLive" : "giftNote")}</p>
         {started && <Link className="primary button" href="/mapa">{t("enterMap")}</Link>}
       </>
     );
@@ -138,6 +149,7 @@ export function Enlist({ view, setView, token }: Props) {
             </select>
           </span>
         </label>
+        {config?.captcha && <Turnstile key={attempt} siteKey={config.captcha} locale={locale} onToken={setCaptcha} onError={() => setError("err_captcha")} />}
         {alert}
         <button className="primary" disabled={busy}>{t(busy ? "sending" : "submit")}</button>
         <p className="muted small">{t("mailNote")}</p>
@@ -186,7 +198,7 @@ function ShareBox() {
     setError(null);
     const sharing = shareStory(file);
     try {
-      setMe(await api<Profile>("/rewards/story"));
+      if (me?.gifts) setMe(await api<Profile>("/rewards/story"));
     } catch (e) {
       setError(e instanceof ApiError ? e.key : "err_error");
     }
@@ -194,9 +206,10 @@ function ShareBox() {
   }
 
   const done = me?.storyRewarded;
+  const title = done ? "shareDone" : me && !me.gifts ? "share" : "shareTitle";
   return (
     <section className="share">
-      <h3>{done ? <CheckIcon /> : <ShareIcon />}{t(done ? "shareDone" : "shareTitle")}</h3>
+      <h3>{done ? <CheckIcon /> : <ShareIcon />}{t(title)}</h3>
       <p>{t(me ? "shareNote" : "shareLocked")}</p>
       <button type="button" className="secondary" disabled={!file} onClick={share}>{t("share")}</button>
       {error && <p className="error" role="alert">{t(error)}</p>}

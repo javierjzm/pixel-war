@@ -21,7 +21,10 @@ const schema = z.object({
   AD_VIDEO_URL: optional,
   AD_LINK_URL: optional,
   AD_SECONDS: integer(15, 5, 120),
-  AD_DAILY_LIMIT: integer(5, 1, 100),
+  AD_DAILY_LIMIT: integer(10, 1, 100),
+  TURNSTILE_SITE_KEY: optional,
+  TURNSTILE_SECRET_KEY: optional,
+  GIFTS_PER_NETWORK: integer(4, 1, 10_000),
 });
 
 export type Config = z.infer<typeof schema>;
@@ -30,6 +33,11 @@ export const loadConfig = (): Config => schema.parse(process.env);
 export const stripeOptions = (config: Config) =>
   config.STRIPE_SECRET_KEY && config.STRIPE_WEBHOOK_SECRET
     ? { secretKey: config.STRIPE_SECRET_KEY, webhookSecret: config.STRIPE_WEBHOOK_SECRET }
+    : null;
+
+export const captchaOptions = (config: Config) =>
+  config.TURNSTILE_SITE_KEY && config.TURNSTILE_SECRET_KEY
+    ? { siteKey: config.TURNSTILE_SITE_KEY, secret: config.TURNSTILE_SECRET_KEY }
     : null;
 
 export const adOptions = (config: Config) =>

@@ -103,6 +103,7 @@ h1, h2 { font-family: var(--display); font-weight: 700; line-height: .93; }
 .primary:hover:enabled { background: #e6fb8a; }
 .secondary { margin-top: 12px; padding: 8px 32px; font-size: 14px; background: #142434; border: 1px solid var(--line); }
 .secondary:hover:enabled { background: #1f3547; }
+.captcha { min-height: 65px; margin-top: 18px; }
 .error { margin-top: 12px; color: #ffb09c; }
 .player { display: flex; align-items: center; gap: 14px; }
 .player small, .player strong { display: block; }

@@ -37,7 +37,7 @@ const users = new Map(
     flags.map(async (country) => {
       const name = `Demo_${country}`;
       const user = await db.user.create({
-        data: { username: name, usernameKey: name.toLowerCase(), email: `${country}@demo.invalid`, country },
+        data: { username: name, usernameKey: name.toLowerCase(), email: `${country}@demo.invalid`, emailKey: `${country}@demo.invalid`, country },
       });
       return [country, user.id] as const;
     }),

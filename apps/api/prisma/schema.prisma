@@ -15,9 +15,15 @@ model User {
   /// Lowercased username, so "Ana" and "ana" cannot coexist.
   usernameKey String        @unique
   email       String        @unique
+  /// Mailbox without aliases (see canonicalEmail): one account per person.
+  emailKey    String        @unique
   country     String        @db.Char(2)
   balance     Int           @default(0)
   verifiedAt  DateTime?     @db.Timestamptz
+  /// False when the account was activated beyond the free gift limits.
+  gifts       Boolean       @default(true)
+  /// Network that activated the account. Erased after 24 hours.
+  network     String?
   createdAt   DateTime      @default(now()) @db.Timestamptz
   tokens      LoginToken[]
   sessions    Session[]
@@ -25,6 +31,19 @@ model User {
   cells       Cell[]
   paints      Paint[]
   adViews     AdView[]
+  devices     Device[]
+
+  @@index([network])
+}
+
+/// Browser that has already opened an account, identified by a random cookie.
+model Device {
+  hash      String   @id
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 /// Single-use email link. Only the SHA-256 of the token is stored.
