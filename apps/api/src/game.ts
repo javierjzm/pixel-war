@@ -1,6 +1,7 @@
 import websocket from "@fastify/websocket";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { MAX_TILES_PER_PAINT } from "../../../shared/game.ts";
 import type { Accounts } from "./accounts.ts";
 import { cached } from "./cached.ts";
 import type { Db } from "./db.ts";
@@ -9,7 +10,7 @@ import type { Schedule } from "./schedule.ts";
 import { LiveMap, TILE_COUNT } from "./map.ts";
 
 const tileId = z.coerce.number().int().min(0).max(TILE_COUNT - 1);
-const paintBody = z.object({ tile: tileId });
+const paintBody = z.object({ tiles: z.array(tileId).min(1).max(MAX_TILES_PER_PAINT) });
 const tileParams = z.object({ id: tileId });
 
 type Options = { db: Db; accounts: Accounts; schedule: Schedule };
@@ -53,27 +54,39 @@ export async function registerGame(app: FastifyInstance, { db, accounts, schedul
   app.post("/api/paint", { config: { rateLimit: { max: 600, timeWindow: "1 minute" } } }, async (req) => {
     schedule.assertPlaying();
     const user = await accounts.requireUser(req);
-    const { tile } = paintBody.parse(req.body);
+    // Everybody locks tiles in the same order, so overlapping strokes wait for each other instead of deadlocking.
+    const tiles = [...new Set(paintBody.parse(req.body).tiles)].sort((a, b) => a - b);
 
     // Any failure rolls everything back, so a rejected paint is never charged.
-    const result = await db.$transaction(async (tx) => {
-      const [spent] = await tx.$queryRaw<{ balance: number }[]>`
-        UPDATE "User" SET "balance" = "balance" - 1
-        WHERE "id" = ${user.id}::uuid AND "balance" > 0
-        RETURNING "balance"`;
-      if (!spent) throw new HttpError(402, "no_paints");
-      const changed = await tx.$executeRaw`
-        INSERT INTO "Cell" ("id", "country", "userId") VALUES (${tile}, ${user.country}, ${user.id}::uuid)
-        ON CONFLICT ("id") DO UPDATE
-          SET "country" = EXCLUDED."country", "userId" = EXCLUDED."userId", "paintedAt" = now()
-          WHERE "Cell"."country" <> EXCLUDED."country"`;
-      if (!changed) throw new HttpError(409, "already_yours");
-      const paint = await tx.paint.create({ data: { cell: tile, country: user.country, userId: user.id } });
-      return { paintId: Number(paint.id), balance: spent.balance };
+    const { painted, balance } = await db.$transaction(async (tx) => {
+      const [before] = await tx.$queryRaw<{ balance: number }[]>`
+        SELECT "balance" FROM "User" WHERE "id" = ${user.id}::uuid FOR NO KEY UPDATE`;
+      if (!before?.balance) throw new HttpError(402, "no_paints");
+      // Tiles that already have this flag are left out, and are not charged.
+      const painted = await tx.$queryRaw<{ id: bigint; cell: number }[]>`
+        WITH "changed" AS (
+          INSERT INTO "Cell" ("id", "country", "userId")
+          SELECT "tile", ${user.country}, ${user.id}::uuid FROM unnest(${tiles}::int[]) AS "tile" ORDER BY "tile"
+          ON CONFLICT ("id") DO UPDATE
+            SET "country" = EXCLUDED."country", "userId" = EXCLUDED."userId", "paintedAt" = now()
+            WHERE "Cell"."country" <> EXCLUDED."country"
+          RETURNING "id"
+        )
+        INSERT INTO "Paint" ("cell", "country", "userId")
+        SELECT "id", ${user.country}, ${user.id}::uuid FROM "changed"
+        RETURNING "id", "cell"`;
+      if (!painted.length) throw new HttpError(409, "already_yours");
+      if (painted.length > before.balance) throw new HttpError(402, "no_paints");
+      const { balance } = await tx.user.update({
+        where: { id: user.id },
+        data: { balance: { decrement: painted.length } },
+        select: { balance: true },
+      });
+      return { painted, balance };
     });
 
-    map.set(tile, user.country, result.paintId);
-    return { balance: result.balance };
+    for (const { id, cell } of painted) map.set(cell, user.country, Number(id));
+    return { balance, painted: painted.map(({ cell }) => cell) };
   });
 
   type PlayerRow = { username: string; country: string; tiles: number };

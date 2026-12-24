@@ -1,12 +1,12 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { COUNTRY_CODES } from "../../../shared/countries.ts";
-import { SHOP_CLOSES_BEFORE_END_MS } from "../../../shared/game.ts";
+import { MAX_TILES_PER_PAINT, SHOP_CLOSES_BEFORE_END_MS } from "../../../shared/game.ts";
 import { Ads } from "./Ads.tsx";
 import { api, ApiError, get, type Profile } from "./api.ts";
 import { Flag } from "./flags.tsx";
 import { GoogleButton, InAppWarning } from "./Google.tsx";
 import { countryName, formatMoment, type Key, useT } from "./i18n.ts";
-import { BackIcon, CheckIcon, CloseIcon, FullscreenIcon, PlayIcon, SearchIcon } from "./icons.tsx";
+import { BackIcon, BrushIcon, CheckIcon, CloseIcon, FullscreenIcon, PlayIcon, SearchIcon } from "./icons.tsx";
 import { Modal } from "./Modal.tsx";
 import { MonthWinners } from "./Months.tsx";
 import { MapView } from "./mapView.ts";
@@ -14,48 +14,21 @@ import { Ranking } from "./Ranking.tsx";
 import { Link, navigate, usePath } from "./router.tsx";
 import { useSession } from "./session.ts";
 import { BALANCE_BEFORE, Shop } from "./Shop.tsx";
-import { GameStore, TERRITORIES } from "./store.ts";
+import { type GameStore, TERRITORIES } from "./store.ts";
 import { Territory } from "./Territory.tsx";
-
-let loading: Promise<GameStore> | null = null;
-const loadStore = () =>
-  (loading ??= GameStore.load().catch((error) => {
-    loading = null;
-    throw error;
-  }));
+import { useStore } from "./useStore.ts";
 
 /** Map and ranking pages: both share one live connection. */
 export default function Game() {
   const { t } = useT();
   const path = usePath();
-  const [store, setStore] = useState<GameStore | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    let connected: GameStore | null = null;
-    setFailed(false);
-    loadStore().then(
-      (loaded) => {
-        if (!active) return;
-        connected = loaded;
-        loaded.connect();
-        setStore(loaded);
-      },
-      () => active && setFailed(true),
-    );
-    return () => {
-      active = false;
-      connected?.disconnect();
-    };
-  }, [attempt]);
+  const { store, failed, retry } = useStore();
 
   if (failed) {
     return (
       <main className="message">
         <p role="alert">{t("loadError")}</p>
-        <button type="button" className="secondary" onClick={() => setAttempt(attempt + 1)}>{t("retry")}</button>
+        <button type="button" className="secondary" onClick={retry}>{t("retry")}</button>
       </main>
     );
   }
@@ -85,7 +58,8 @@ function MapPage({ store }: { store: GameStore }) {
   const view = useRef<MapView | null>(null);
   const [tile, setTile] = useState<number | null>(null);
   const [pickable, setPickable] = useState(false);
-  const [paintMode, setPaintMode] = useState(false);
+  const [brush, setBrush] = useState(false);
+  const [marked, setMarked] = useState(0);
   const [modal, setModal] = useState<"shop" | "ads" | "save" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<Key | null>(null);
@@ -97,34 +71,42 @@ function MapPage({ store }: { store: GameStore }) {
     setModal(me?.saved ? next : "save");
   };
 
-  async function paint(target: number) {
-    if (!me) return;
+  const flag = me ? COUNTRY_CODES.indexOf(me.country) + 1 : 0;
+  const limit = Math.min(me?.balance ?? 0, MAX_TILES_PER_PAINT);
+
+  async function paint(tiles: number[]) {
+    if (!me || !tiles.length) return;
     setError(null);
     if (!me.balance) return setError("err_no_paints");
-    const flag = COUNTRY_CODES.indexOf(me.country) + 1;
-    if (store.flags[target] === flag) return setError("err_already_yours");
+    if (tiles.every((target) => store.flags[target] === flag)) return setError("err_already_yours");
     try {
-      await api("/paint", { tile: target });
-      store.paint(target, flag);
-      setMe((current) => current && { ...current, balance: Math.max(0, current.balance - 1) });
+      const { painted } = await api<{ painted: number[] }>("/paint", { tiles });
+      store.paint(painted, flag);
+      view.current?.unmark(tiles);
+      setMe((current) => current && { ...current, balance: Math.max(0, current.balance - painted.length) });
     } catch (e) {
       setError(e instanceof ApiError ? e.key : "err_error");
       get<Profile>("/me").then(setMe, () => {});
     }
   }
 
-  const pick = (target: number) => {
+  const toggleBrush = (on: boolean) => {
     setError(null);
-    if (paintMode && canPaint) {
-      setTile(null);
-      void paint(target);
-    } else setTile(target);
+    setTile(null);
+    setBrush(on);
   };
 
   const events = {
-    onTile: pick,
+    onTile: (target: number) => {
+      setError(null);
+      setTile(target);
+    },
     onTerritory: (code: string) => navigate(`/mapa/${code.toLowerCase()}`),
     onPickable: setPickable,
+    onMarks: (count: number) => {
+      setError(null);
+      setMarked(count);
+    },
     labelOf: (code: string) => countryName(code, locale),
   };
 
@@ -143,6 +125,8 @@ function MapPage({ store }: { store: GameStore }) {
     view.current?.selectTerritory(country);
   }, [country, store]);
   useEffect(() => view.current?.selectTile(tile ?? -1), [tile]);
+  const brushing = brush && canPaint;
+  useEffect(() => view.current?.setBrush(brushing ? flag : 0, limit), [brushing, flag, limit, store]);
 
   // Back from Stripe: the webhook adds the paints, normally within seconds.
   useEffect(() => {
@@ -176,8 +160,8 @@ function MapPage({ store }: { store: GameStore }) {
       const next = view.current?.neighbour(tile, step[0]!, step[1]!) ?? -1;
       if (next >= 0) setTile(next);
     } else if (event.key === "Enter" && canPaint) {
-      if (tile !== null) void paint(tile);
-    } else if (event.key === "Escape") setTile(null);
+      if (tile !== null) void paint([tile]);
+    } else if (event.key === "Escape") toggleBrush(false);
   };
 
   const name = country && countryName(country, locale);
@@ -218,9 +202,24 @@ function MapPage({ store }: { store: GameStore }) {
           )}
         </div>
         {tile !== null ? (
-          <TileCard key={tile} store={store} tile={tile} error={error} onPaint={canPaint ? () => paint(tile) : null} onClose={() => setTile(null)} />
+          <TileCard key={tile} store={store} tile={tile} error={error} onPaint={canPaint ? () => paint([tile]) : null} onClose={() => setTile(null)} />
+        ) : brushing ? (
+          <BrushCard
+            balance={me.balance}
+            marked={marked}
+            limit={limit}
+            pickable={pickable}
+            error={error}
+            onPaint={() => paint(view.current?.marked ?? [])}
+            onClear={() => view.current?.unmark(view.current.marked)}
+            onBuy={config?.shop && selling ? () => openModal("shop") : null}
+            onClose={() => toggleBrush(false)}
+          />
         ) : (
-          error && <p className="toast error" role="alert">{t(error)}</p>
+          <div className="map-corner">
+            {error && <p className="toast error" role="alert">{t(error)}</p>}
+            {canPaint && <button type="button" className="primary" onClick={() => toggleBrush(true)}><BrushIcon />{t("brush")}</button>}
+          </div>
         )}
       </section>
 
@@ -232,12 +231,6 @@ function MapPage({ store }: { store: GameStore }) {
             <Flag code={me.country} />
             <p className="own"><small>{t("yourFlag")}</small><strong>{countryName(me.country, locale)}</strong></p>
             <p className="have">{me.balance} {t(me.balance === 1 ? "paint" : "paints")}</p>
-            {started && !ended && (
-              <label className="switch">
-                <input type="checkbox" checked={paintMode} onChange={(e) => setPaintMode(e.target.checked)} />
-                {t("paintMode")}
-              </label>
-            )}
           </>
         ) : (
           !ended && <Link className="primary button" href="/">{t("enlist")}</Link>
@@ -290,6 +283,63 @@ function Search({ initial }: { initial: string }) {
       <input name="country" list="territories" autoComplete="off" placeholder={t("search")} aria-label={t("search")} value={query} onFocus={(e) => e.target.select()} onChange={(e) => change(e.target.value)} />
       <datalist id="territories">{options.map(({ code, name }) => <option key={code} value={name} />)}</datalist>
     </form>
+  );
+}
+
+type BrushCardProps = {
+  balance: number;
+  marked: number;
+  limit: number;
+  /** False while the tiles are too small to mark. */
+  pickable: boolean;
+  error: Key | null;
+  onPaint: () => Promise<void>;
+  onClear: () => void;
+  onBuy: (() => void) | null;
+  onClose: () => void;
+};
+
+/** What the marked tiles cost, before paying for them. */
+function BrushCard({ balance, marked, limit, pickable, error, onPaint, onClear, onBuy, onClose }: BrushCardProps) {
+  const { t } = useT();
+  const [busy, setBusy] = useState(false);
+  const full = marked >= limit;
+
+  const paint = async () => {
+    setBusy(true);
+    await onPaint();
+    setBusy(false);
+  };
+
+  return (
+    <div className="tile-card panel">
+      <button type="button" className="link" onClick={onClose} aria-label={t("brushClose")}><CloseIcon /></button>
+      <small className="muted">{t("brush")}</small>
+      <p className="tile-owner" role="status">
+        <strong>
+          {marked
+            ? `${marked} ${t(marked === 1 ? "tile" : "tiles")} · ${marked} ${t(marked === 1 ? "paint" : "paints")}`
+            : t(!balance ? "err_no_paints" : pickable ? "brushDrag" : "brushZoom")}
+        </strong>
+      </p>
+      <p className="muted small">
+        {!balance
+          ? t("brushEmpty")
+          : !marked
+            ? t("brushMove")
+            : full
+              ? t(balance > limit ? "brushMax" : "brushAll").replace("{n}", String(limit))
+              : t("brushLeft").replace("{n}", String(balance - marked))}
+      </p>
+      {error && <p className="error" role="alert">{t(error)}</p>}
+      {marked > 0 && (
+        <div className="brush-actions">
+          <button type="button" className="primary" disabled={busy} onClick={paint}>{t("brushPaint").replace("{n}", String(marked))}</button>
+          <button type="button" className="secondary" disabled={busy} onClick={onClear}>{t("brushClear")}</button>
+        </div>
+      )}
+      {onBuy && !balance && <button type="button" className="primary" onClick={onBuy}>{t("buy")}</button>}
+    </div>
   );
 }
 

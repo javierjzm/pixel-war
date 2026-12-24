@@ -5,6 +5,7 @@ import { Countdown } from "./Countdown.tsx";
 import { Enlist, type View } from "./Enlist.tsx";
 import { Flag } from "./flags.tsx";
 import { Globe } from "./Globe.tsx";
+import { HomeMap } from "./HomeMap.tsx";
 import { dictionaries, formatMoment, type Key, type Locale, LocaleContext } from "./i18n.ts";
 import { PixelsIcon } from "./icons.tsx";
 import { isInvite } from "./invite.ts";
@@ -162,7 +163,7 @@ export function App() {
           )}
         </section>
         <Enlist view={view} setView={setView} token={token} />
-        <WorldMap />
+        {started ? <HomeMap ended={ended} /> : <WorldMap />}
       </main>
     );
   }

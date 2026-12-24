@@ -18,6 +18,7 @@ export const CartIcon = () => <Icon><path d="M3 4h2.5l2.2 11h10l2-8H6.3" /><circ
 export const TrophyIcon = () => <Icon><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3 5M17 6h3c0 3-1 5-3 5M12 15v5M8 20h8" /></Icon>;
 export const ClockIcon = () => <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>;
 export const CloseIcon = () => <Icon><path d="M6 6l12 12M18 6 6 18" /></Icon>;
+export const BrushIcon = () => <Icon><path d="m14 7 5-4 2 2-4 5M14 7l3 3-6 5-2-2zM9 13c-4 0-3 5-6 6 4 2 9 1 8-4" /></Icon>;
 export const BackIcon = () => <Icon><path d="M20 12H4M10 6l-6 6 6 6" /></Icon>;
 export const PixelsIcon = () => (
   <svg width="19" height="19" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">

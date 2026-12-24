@@ -2,10 +2,12 @@ import { select } from "d3-selection";
 import { zoom, type ZoomBehavior, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { type Box, COLS, ROWS, SHAPE_PRECISION } from "../../../shared/grid.ts";
 import { FLAG_COLORS } from "./colors.ts";
+import { gridLine } from "./gridLine.ts";
 import { type GameStore, TERRITORIES } from "./store.ts";
 import { type Level, TileRenderer } from "./tileRenderer.ts";
 
 type Territory = { path: Path2D; box: Box; label: [number, number] };
+type Stroke = { pointer: number; erase: boolean; col: number; row: number; touched: number[] };
 type Ring = { points: Float32Array; box: Box };
 
 /** Smallest single tile that can still be picked. */
@@ -18,6 +20,7 @@ const WORLD_SCALE = 2;
 const SETTLE_MS = 90;
 const LAND = "#1c2f3f";
 const BORDER = "#7f9bb0";
+const MARK = "#d9f36b";
 
 function createLayer(width: number, height: number) {
   const canvas = document.createElement("canvas");
@@ -32,6 +35,8 @@ export type MapEvents = {
   onTerritory: (code: string) => void;
   /** True when single tiles are big enough to be picked. */
   onPickable: (pickable: boolean) => void;
+  /** Tiles marked with the brush, still to be confirmed. */
+  onMarks: (count: number) => void;
   labelOf: (code: string) => string;
 };
 
@@ -64,10 +69,24 @@ export class MapView {
   private selectedTile = -1;
   private territory: string | null = null;
   private pickable = false;
+  /** Flag the brush marks tiles with; 0 when it is off. */
+  private brush = 0;
+  private brushLimit = 0;
+  private readonly marks = new Set<number>();
+  private stroke: Stroke | null = null;
   private readonly counts = new Uint32Array(256);
 
-  /** Tiles go on their own canvas, below the one with borders, labels and interaction. */
-  constructor(canvas: HTMLCanvasElement, tilesCanvas: HTMLCanvasElement, store: GameStore, events: MapEvents) {
+  /**
+   * Tiles go on their own canvas, below the one with borders, labels and interaction.
+   * A `still` map shows the live world but does not react to the player.
+   */
+  constructor(
+    canvas: HTMLCanvasElement,
+    tilesCanvas: HTMLCanvasElement,
+    store: GameStore,
+    events: MapEvents,
+    { still = false } = {},
+  ) {
     this.canvas = canvas;
     this.store = store;
     this.events = events;
@@ -79,28 +98,49 @@ export class MapView {
     const selection = select(canvas);
     this.zoomer = zoom<HTMLCanvasElement, unknown>()
       .clickDistance(5)
+      .filter((event: MouseEvent | TouchEvent) => {
+        if (event.type === "wheel") return true;
+        // The brush takes one finger and the left button; two fingers or the right button move the map.
+        if (this.brushing) return "touches" in event ? event.touches.length > 1 : event.button === 2;
+        return !event.ctrlKey && !("button" in event && event.button);
+      })
       .on("zoom", (event: { transform: ZoomTransform }) => {
         this.transform = event.transform;
         const pickable = this.blockSize() === 1;
         if (pickable !== this.pickable) {
           this.pickable = pickable;
+          this.stroke = null;
           this.events.onPickable(pickable);
         }
         this.redraw();
       });
-    selection.call(this.zoomer).on("dblclick.zoom", null);
-    selection.on("click", (event: MouseEvent) => this.click(event));
-    selection.on("pointermove", (event: PointerEvent) => {
-      if (event.pointerType === "mouse") this.setHover(this.tileAt(event));
-    });
-    selection.on("pointerleave", () => this.setHover(-1));
+    if (!still) {
+      selection.call(this.zoomer).on("dblclick.zoom", null);
+      selection.on("click", (event: MouseEvent) => this.click(event));
+      selection.on("pointerdown", (event: PointerEvent) => this.strokeStart(event));
+      selection.on("pointermove", (event: PointerEvent) => {
+        if (event.pointerType === "mouse") this.setHover(this.tileAt(event));
+        if (event.pointerId === this.stroke?.pointer) this.strokeTo(event);
+      });
+      selection.on("pointerup", (event: PointerEvent) => {
+        if (event.pointerId === this.stroke?.pointer) this.stroke = null;
+      });
+      selection.on("pointercancel", () => this.undoStroke());
+      selection.on("pointerleave", () => this.setHover(-1));
+      selection.on("contextmenu", (event: MouseEvent) => this.brushing && event.preventDefault());
+    }
 
     const observer = new ResizeObserver(() => this.resize());
     observer.observe(canvas);
     this.prepareLevels();
     this.cleanups.push(
       () => observer.disconnect(),
-      () => selection.on(".zoom", null).on("click", null).on("pointermove", null).on("pointerleave", null),
+      () => {
+        for (const type of ["click", "pointerdown", "pointermove", "pointerup", "pointercancel", "pointerleave", "contextmenu"]) {
+          selection.on(type, null);
+        }
+        selection.on(".zoom", null);
+      },
       store.onTiles((tiles) => this.tilesChanged(tiles)),
       () => cancelAnimationFrame(this.frame),
       () => this.tiles.destroy(),
@@ -216,7 +256,7 @@ export class MapView {
     if (size === 1) {
       const tile = tileAt[block]!;
       if (tile >= 0) {
-        best = flags[tile]!;
+        best = this.marks.has(tile) ? this.brush : flags[tile]!;
         alpha = best ? 255 : 140;
       }
     } else {
@@ -251,18 +291,22 @@ export class MapView {
       this.levels.clear();
       this.prepareLevels();
     } else {
-      for (const level of this.levels.values()) {
-        const blocks = new Set<number>();
-        for (const tile of changed) {
-          const position = this.store.positionOf[tile]!;
-          const x = Math.floor((position % COLS) / level.size);
-          blocks.add(Math.floor(Math.floor(position / COLS) / level.size) * level.cols + x);
-        }
-        for (const block of blocks) this.writeBlock(level, block);
-        this.tiles.update(level, blocks, blocks.size);
-      }
+      for (const level of this.levels.values()) this.refresh(level, changed);
     }
+    // A mark that somebody with the same flag painted first would cost nothing.
+    if (this.marks.size) this.unmark([...this.marks].filter((tile) => this.store.flags[tile] === this.brush));
     this.redraw();
+  }
+
+  private refresh(level: Level, changed: number[]) {
+    const blocks = new Set<number>();
+    for (const tile of changed) {
+      const position = this.store.positionOf[tile]!;
+      const x = Math.floor((position % COLS) / level.size);
+      blocks.add(Math.floor(Math.floor(position / COLS) / level.size) * level.cols + x);
+    }
+    for (const block of blocks) this.writeBlock(level, block);
+    this.tiles.update(level, blocks, blocks.size);
   }
 
   /** Smallest power of two whose blocks are big enough to see. */
@@ -275,21 +319,22 @@ export class MapView {
 
   // --- Interaction -------------------------------------------------------
 
-  private positionAt(event: MouseEvent) {
+  private cellAt(event: MouseEvent) {
     const rect = this.canvas.getBoundingClientRect();
     const [x, y] = this.transform.invert([event.clientX - rect.left, event.clientY - rect.top]);
-    const col = Math.floor(x);
-    const row = Math.floor(y);
-    return col >= 0 && row >= 0 && col < COLS && row < ROWS ? row * COLS + col : -1;
+    return [Math.floor(x), Math.floor(y)] as const;
+  }
+
+  private tileIn(col: number, row: number) {
+    return col >= 0 && row >= 0 && col < COLS && row < ROWS ? this.store.tileAt[row * COLS + col]! : -1;
   }
 
   private tileAt(event: MouseEvent) {
-    const position = this.positionAt(event);
-    return position < 0 ? -1 : this.store.tileAt[position]!;
+    return this.tileIn(...this.cellAt(event));
   }
 
   private click(event: MouseEvent) {
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || this.brushing) return;
     const tile = this.tileAt(event);
     if (tile < 0) return;
     if (this.pickable) return this.events.onTile(tile);
@@ -300,10 +345,84 @@ export class MapView {
   }
 
   private setHover(tile: number) {
-    this.canvas.style.cursor = tile < 0 ? "grab" : "pointer";
+    this.canvas.style.cursor = this.brushing ? "crosshair" : tile < 0 ? "grab" : "pointer";
     if (tile === this.hover) return;
     this.hover = tile;
     if (this.pickable) this.redraw();
+  }
+
+  // --- Brush -------------------------------------------------------------
+
+  private get brushing() {
+    return this.brush > 0 && this.pickable;
+  }
+
+  /** Marks up to `limit` tiles with a flag, or stops and forgets the marks when the flag is 0. */
+  setBrush(flag: number, limit: number) {
+    if (flag !== this.brush) {
+      this.stroke = null;
+      this.unmark([...this.marks]);
+      this.brush = flag;
+    }
+    this.brushLimit = limit;
+    this.unmark([...this.marks].slice(limit));
+  }
+
+  get marked() {
+    return [...this.marks];
+  }
+
+  unmark(tiles: number[]) {
+    this.marksChanged(tiles.filter((tile) => this.marks.delete(tile)));
+  }
+
+  private marksChanged(tiles: number[]) {
+    if (!tiles.length) return;
+    const level = this.levels.get(1);
+    if (level) this.refresh(level, tiles);
+    this.events.onMarks(this.marks.size);
+    this.redraw();
+  }
+
+  /** A stroke that starts on a marked tile removes marks; any other adds them. */
+  private strokeStart(event: PointerEvent) {
+    // A second finger means the player wants to move the map.
+    if (this.stroke) return this.undoStroke();
+    if (!this.brushing || !event.isPrimary || event.button) return;
+    this.canvas.setPointerCapture(event.pointerId);
+    const [col, row] = this.cellAt(event);
+    this.stroke = { pointer: event.pointerId, erase: this.marks.has(this.tileIn(col, row)), col, row, touched: [] };
+    this.strokeTo(event);
+  }
+
+  private strokeTo(event: PointerEvent) {
+    const { stroke, marks } = this;
+    if (!stroke) return;
+    const [col, row] = this.cellAt(event);
+    const changed: number[] = [];
+    for (const [x, y] of gridLine(stroke.col, stroke.row, col, row)) {
+      const tile = this.tileIn(x, y);
+      if (tile < 0 || marks.has(tile) !== stroke.erase) continue;
+      if (stroke.erase) marks.delete(tile);
+      else if (marks.size < this.brushLimit && this.store.flags[tile] !== this.brush) marks.add(tile);
+      else continue;
+      changed.push(tile);
+    }
+    stroke.col = col;
+    stroke.row = row;
+    stroke.touched.push(...changed);
+    this.marksChanged(changed);
+  }
+
+  private undoStroke() {
+    const { stroke, marks } = this;
+    if (!stroke) return;
+    this.stroke = null;
+    for (const tile of stroke.touched) {
+      if (stroke.erase) marks.add(tile);
+      else marks.delete(tile);
+    }
+    this.marksChanged(stroke.touched);
   }
 
   /** Tile next to the selected one, for keyboard control. */
@@ -403,6 +522,7 @@ export class MapView {
       ctx.stroke(selected.path);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     }
+    this.drawMarks();
     if (size === 1) {
       this.outline(this.hover, "rgba(255,255,255,.7)", 1.5);
       this.outline(this.selectedTile, "#ffffff", 3);
@@ -463,6 +583,23 @@ export class MapView {
       }
     }
     ctx.globalAlpha = 1;
+  }
+
+  private drawMarks() {
+    const { ctx, transform } = this;
+    const { k } = transform;
+    // Inside the tile when it can be seen, a dot big enough to notice otherwise.
+    const line = Math.min(2, k / 4);
+    const side = this.pickable ? k - line : Math.max(k, 2);
+    ctx.strokeStyle = ctx.fillStyle = MARK;
+    ctx.lineWidth = line;
+    for (const tile of this.marks) {
+      const position = this.store.positionOf[tile]!;
+      const x = transform.x + (position % COLS) * k;
+      const y = transform.y + Math.floor(position / COLS) * k;
+      if (this.pickable) ctx.strokeRect(x + line / 2, y + line / 2, side, side);
+      else ctx.fillRect(x, y, side, side);
+    }
   }
 
   private outline(tile: number, color: string, lineWidth: number) {

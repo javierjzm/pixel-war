@@ -41,9 +41,9 @@ test("offensive names are refused and ordinary ones are not", async () => {
 
 test("a banned player cannot play, sign up again in the same browser or appear in the ranking", async () => {
   await player("Ana");
-  assert.equal((await post("/api/paint", { session: "Ana" }, { tile: 1 })).statusCode, 200);
+  assert.equal((await post("/api/paint", { session: "Ana" }, { tiles: [1] })).statusCode, 200);
   await run(db, ["expulsar", "ana"]);
-  assert.equal((await post("/api/paint", { session: "Ana" }, { tile: 2 })).json().error, "banned");
+  assert.equal((await post("/api/paint", { session: "Ana" }, { tiles: [2] })).json().error, "banned");
   assert.equal((await app.inject({ url: "/api/me", cookies: { session: "Ana" } })).statusCode, 403);
   assert.deepEqual((await app.inject("/api/ranking/players")).json(), []);
   const { id } = await db.user.findUniqueOrThrow({ where: { usernameKey: "ana" } });
@@ -51,7 +51,7 @@ test("a banned player cannot play, sign up again in the same browser or appear i
   const again = await post("/api/guest", { device: "browser" }, { username: "Ana2", country: "ES" });
   assert.equal(again.json().error, "banned");
   await run(db, ["readmitir", "ana"]);
-  assert.equal((await post("/api/paint", { session: "Ana" }, { tile: 2 })).statusCode, 200);
+  assert.equal((await post("/api/paint", { session: "Ana" }, { tiles: [2] })).statusCode, 200);
 });
 
 test("admin commands: rename, adjust paints, look up, delete and explain mistakes", async () => {
@@ -74,7 +74,7 @@ test("admin commands: rename, adjust paints, look up, delete and explain mistake
 
 test("deleting the account erases the player and keeps the map", async () => {
   const { id } = await player("Ana", { googleId: "g1" });
-  await post("/api/paint", { session: "Ana" }, { tile: 5 });
+  await post("/api/paint", { session: "Ana" }, { tiles: [5] });
   assert.equal((await post("/api/account/delete", {})).statusCode, 401);
   assert.equal((await post("/api/account/delete", { session: "Ana" })).statusCode, 204);
   assert.equal(await db.user.count({ where: { id } }), 0);

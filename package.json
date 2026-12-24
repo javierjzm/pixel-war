@@ -13,7 +13,7 @@
     "dev:api": "npm run dev -w api",
     "dev:web": "npm run dev -w web",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test -w api",
+    "test": "npm test --workspaces",
     "build:map": "node scripts/build-map.ts",
     "seed": "npm run seed -w api",
     "build:flags": "node scripts/build-flags.ts",

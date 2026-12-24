@@ -14,7 +14,7 @@ npm run dev:api               # terminal 1
 npm run dev:web               # terminal 2, http://localhost:5173
 ```
 
-Tests: `npm run migrate:test -w api` y `npm test`. Tipos: `npm run typecheck`.
+Tests: `npm run migrate:test -w api` y `npm test`. Tipos: `npm run typecheck`. GitHub ejecuta todo esto en cada push, y construye las imágenes de Docker ([tests.yml](.github/workflows/tests.yml)); si algo falla, avisa por correo.
 
 ## Servidor
 

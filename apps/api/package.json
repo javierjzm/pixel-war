@@ -11,6 +11,7 @@
     "test": "node --env-file=../../.env.test --test --test-concurrency=1 test/*.test.ts",
     "migrate:dev": "node --env-file=../../.env.dev ../../node_modules/prisma/build/index.js migrate deploy",
     "migrate:test": "node --env-file=../../.env.test ../../node_modules/prisma/build/index.js migrate deploy",
+    "migrate:check": "node --env-file=../../.env.test ../../node_modules/prisma/build/index.js migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "seed": "node --env-file=../../.env.dev scripts/seed-dev.ts"
   },
   "dependencies": {

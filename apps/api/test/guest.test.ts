@@ -86,7 +86,7 @@ test("a guest plays at once, but must save the account to buy, watch ads or invi
     storyRewarded: false,
     friends: 0,
   });
-  assert.equal((await send(jar, "POST", "/api/paint", { tile: 3 })).json().balance, 9);
+  assert.equal((await send(jar, "POST", "/api/paint", { tiles: [3] })).json().balance, 9);
   for (const path of ["/api/shop/checkout", "/api/ads/start"]) {
     assert.equal((await send(jar, "POST", path, { quantity: 10 })).json().error, "save_first", path);
   }

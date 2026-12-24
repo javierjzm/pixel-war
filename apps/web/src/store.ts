@@ -94,9 +94,10 @@ export class GameStore {
     return true;
   }
 
-  paint(tile: number, flag: number) {
-    if (!this.change(tile, flag)) return;
-    for (const listener of this.tileListeners) listener([tile]);
+  paint(tiles: number[], flag: number) {
+    const changed = tiles.filter((tile) => this.change(tile, flag));
+    if (!changed.length) return;
+    for (const listener of this.tileListeners) listener(changed);
     this.notify();
   }
 

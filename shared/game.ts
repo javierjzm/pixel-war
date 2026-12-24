@@ -5,6 +5,8 @@ export const DEFAULT_END = "2028-01-01T00:00:00+01:00";
 /** Sales stop this long before the end, so that nobody pays for paints they cannot use. */
 export const SHOP_CLOSES_BEFORE_END_MS = 3_600_000;
 export const PAINT_PRICE_CENTS = 10;
+/** Most tiles that one request, so one brush stroke, can paint. */
+export const MAX_TILES_PER_PAINT = 500;
 export const PACKS = [25, 50, 100] as const;
 export const MIN_PURCHASE = 10;
 export const MAX_PURCHASE = 1000;

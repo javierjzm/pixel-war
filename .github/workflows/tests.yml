@@ -1,0 +1,50 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: Tipos y tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          # The same throwaway database as in .env.test.
+          POSTGRES_USER: pixelwar
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: pixelwar_test
+        ports: ["5433:5432"]
+        options: --health-cmd "pg_isready -U pixelwar -d pixelwar_test" --health-interval 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run generate -w api
+      - run: npm run typecheck
+      - run: npm run migrate:test -w api
+      - name: Migrations match the schema
+        run: npm run migrate:check -w api
+      - run: npm test
+
+  image:
+    name: Imágenes de Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose --env-file .env.dev -f compose.yaml -f compose.dev.yaml build api web
