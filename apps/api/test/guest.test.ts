@@ -30,6 +30,7 @@ const app = await buildApp({
 before(() => app.ready());
 beforeEach(async () => {
   await db.user.deleteMany();
+  await db.formerPlayer.deleteMany();
 });
 after(async () => {
   await app.close();
@@ -198,4 +199,15 @@ test("no more than ten rewarded friends a day, even at once", async (t) => {
   );
   await Promise.all(friends.map((friend) => db.$transaction((tx) => rewardInviter(tx, friend.id), { maxWait: 10_000 })));
   assert.deepEqual([(await me(ana)).balance, (await me(ana)).friends], [110, 10]);
+});
+
+test("deleting the account and coming back does not count as another friend", async (t) => {
+  const ana = await guest("Ana");
+  await withGoogle(t, ana, "g-ana");
+  for (const name of ["Bea", "Bea2", "Bea3"]) {
+    const bea = await guest(name, "ana");
+    await withGoogle(t, bea, "g-bea");
+    assert.equal((await send(bea, "POST", "/api/account/delete")).statusCode, 204);
+  }
+  assert.equal((await me(ana)).balance, 20);
 });

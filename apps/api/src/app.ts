@@ -6,13 +6,14 @@ import { z } from "zod";
 import { COUNTRY_CODES } from "../../../shared/countries.ts";
 import type { PublicConfig } from "../../../shared/game.ts";
 import { assertHuman, canonicalEmail, type CaptchaOptions, isDisposable, networkOf } from "./abuse.ts";
-import { createAccounts, credit, rewardInviter, SESSION_COOKIE as COOKIE, sha256, type Tx } from "./accounts.ts";
+import { createAccounts, credit, identities, rewardInviter, SESSION_COOKIE as COOKIE, sha256, type Tx } from "./accounts.ts";
 import { type AdOptions, registerAds } from "./ads.ts";
 import type { Db } from "./db.ts";
 import { HttpError, isUniqueViolation } from "./errors.ts";
 import { registerGame } from "./game.ts";
 import { type GoogleOptions, registerGoogle } from "./google.ts";
 import type { Locale, SendLink } from "./mail.ts";
+import { isOffensive, username } from "./names.ts";
 import { type PayPalOptions, registerPayPal } from "./paypal.ts";
 import { registerShop, type StripeOptions } from "./shop.ts";
 import { type InstagramOptions, registerStory } from "./story.ts";
@@ -30,7 +31,7 @@ const SIGNUP_REWARD = 10;
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const locale = z.enum(["es", "en"]).default("es");
 const guestBody = z.object({
-  username: z.string().trim().normalize("NFKC").regex(/^[\p{L}\p{N}_.-]{3,20}$/u),
+  username,
   country: z.string().refine((c) => COUNTRY_CODES.includes(c)),
   captcha: z.string().max(2048).optional(),
   /** Name in the link that brought the player. */
@@ -72,7 +73,8 @@ export async function buildApp(options: Options) {
   const app = Fastify({ logger, trustProxy: true, bodyLimit: 16_384, disableRequestLogging: true });
   await app.register(cookie);
   if (rateLimits) {
-    await app.register(rateLimit, { max: 120, timeWindow: "1 minute", keyGenerator: (req) => networkOf(req.ip) });
+    // Generous on purpose: mobile operators put many players behind one address.
+    await app.register(rateLimit, { max: 600, timeWindow: "1 minute", keyGenerator: (req) => networkOf(req.ip) });
   }
 
   const cookieOptions = {
@@ -130,7 +132,7 @@ export async function buildApp(options: Options) {
   async function inviterOf(name: string | undefined) {
     if (!name) return null;
     return db.user.findFirst({
-      where: { usernameKey: name.normalize("NFKC").toLowerCase(), OR: [{ googleId: { not: null } }, { email: { not: null } }] },
+      where: { usernameKey: name.normalize("NFKC").toLowerCase(), bannedAt: null, OR: [{ googleId: { not: null } }, { email: { not: null } }] },
       select: { id: true, username: true, country: true },
     });
   }
@@ -205,11 +207,14 @@ export async function buildApp(options: Options) {
 
   app.post("/api/guest", { config: { rateLimit: { max: 30, timeWindow: "10 minutes" } } }, async (req, reply) => {
     const body = guestBody.parse(req.body);
+    if (isOffensive(body.username)) throw new HttpError(400, "username_offensive");
     if (captcha) await assertHuman(captcha, body.captcha);
     const usernameKey = body.username.toLowerCase();
     await releaseName(usernameKey);
     const inviter = await inviterOf(body.invite);
     const device = deviceOf(req);
+    const browser = await db.device.findUnique({ where: { hash: sha256(device) }, include: { user: true } });
+    if (browser?.user.bannedAt) throw new HttpError(403, "banned");
     try {
       const { userId, session } = await db.$transaction(async (tx) => {
         const { id } = await tx.user.create({
@@ -236,6 +241,7 @@ export async function buildApp(options: Options) {
   function registerMail(send: SendLink) {
     app.post("/api/register", mailLimit, async (req, reply) => {
       const body = registerBody.parse(req.body);
+      if (isOffensive(body.username)) throw new HttpError(400, "username_offensive");
       if (isDisposable(body.email)) throw new HttpError(400, "disposable_email");
       if (captcha) await assertHuman(captcha, body.captcha);
       const usernameKey = body.username.toLowerCase();
@@ -310,6 +316,16 @@ export async function buildApp(options: Options) {
   app.post("/api/logout", async (req, reply) => {
     const token = req.cookies[COOKIE];
     if (token) await db.session.deleteMany({ where: { hash: sha256(token) } });
+    return reply.clearCookie(COOKIE, cookieOptions).code(204).send();
+  });
+
+  // The tiles stay on the map with their flag, without the player's name.
+  app.post("/api/account/delete", async (req, reply) => {
+    const user = await accounts.requireUser(req);
+    await db.$transaction([
+      db.formerPlayer.createMany({ data: identities(user).map((hash) => ({ hash })), skipDuplicates: true }),
+      db.user.delete({ where: { id: user.id } }),
+    ]);
     return reply.clearCookie(COOKIE, cookieOptions).code(204).send();
   });
 

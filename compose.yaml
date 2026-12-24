@@ -1,7 +1,13 @@
+# Without a limit, Docker logs grow until the disk is full.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: pixelwar
       POSTGRES_DB: pixelwar
@@ -15,6 +21,7 @@ services:
   api:
     build: { context: ., target: api }
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db: { condition: service_healthy }
     environment:
@@ -52,8 +59,11 @@ services:
       target: web
       args:
         VITE_LEGAL_NAME: ${LEGAL_NAME:-}
+        VITE_LEGAL_TAX_ID: ${LEGAL_TAX_ID:-}
+        VITE_LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
         VITE_LEGAL_EMAIL: ${LEGAL_EMAIL:-}
     restart: unless-stopped
+    logging: *logging
     depends_on:
       api: { condition: service_healthy }
     environment:
@@ -65,6 +75,7 @@ services:
   backup:
     build: { context: ., target: backup }
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db: { condition: service_healthy }
     environment:

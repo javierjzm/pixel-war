@@ -83,7 +83,7 @@ export async function registerGame(app: FastifyInstance, { db, accounts, assertS
         SELECT u."username", u."country", c."tiles"
         FROM (SELECT "userId", count(*)::int AS "tiles" FROM "Cell" WHERE "userId" IS NOT NULL
               GROUP BY "userId" ORDER BY "tiles" DESC, "userId" LIMIT 100) c
-        JOIN "User" u ON u."id" = c."userId"
+        JOIN "User" u ON u."id" = c."userId" AND u."bannedAt" IS NULL
         ORDER BY c."tiles" DESC, u."username"`;
       ranking = { at: Date.now(), rows };
       rows.catch(() => (ranking = null));

@@ -1,0 +1,6 @@
+ALTER TABLE "User" ADD COLUMN "bannedAt" TIMESTAMPTZ;
+CREATE TABLE "FormerPlayer" (
+    "hash" TEXT NOT NULL,
+    "leftAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "FormerPlayer_pkey" PRIMARY KEY ("hash")
+);

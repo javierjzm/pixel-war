@@ -18,8 +18,33 @@ export async function credit(tx: Tx, entry: { key: string; userId: string; amoun
   await tx.user.update({ where: { id: entry.userId }, data: { balance: { increment: entry.amount } } });
 }
 
+/**
+ * Takes back the paints of a refunded purchase. `total` counts every refund of it so far, which makes
+ * repeated notices harmless. Paints already used are gone: a balance never goes below zero.
+ */
+export async function revoke(tx: Tx, purchaseKey: string, total: number) {
+  const purchase = await tx.ledgerEntry.findUnique({ where: { key: purchaseKey } });
+  if (!purchase) return;
+  const { userId } = purchase;
+  const [user] = await tx.$queryRaw<{ balance: number }[]>`
+    SELECT "balance" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE`;
+  const prefix = `refund:${purchaseKey}:`;
+  const earlier = await tx.ledgerEntry.findMany({ where: { userId, key: { startsWith: prefix } } });
+  const previous = Math.max(0, ...earlier.map(({ key }) => Number(key.slice(prefix.length))));
+  const now = Math.min(total, purchase.amount);
+  if (now <= previous) return;
+  const amount = -Math.min(now - previous, user!.balance);
+  await credit(tx, { key: prefix + now, userId, amount, reason: "refund" });
+}
+
 /** Whether the player can get back into the account from another browser. */
 const isSaved = (user: { email: string | null; googleId: string | null }) => user.googleId !== null || user.email !== null;
+
+/** What stays the same when somebody deletes the account and signs up again. */
+export const identities = (user: { googleId: string | null; emailKey: string | null }) =>
+  [user.googleId && `google:${user.googleId}`, user.emailKey && `email:${user.emailKey}`]
+    .filter((identity) => identity !== null)
+    .map(sha256);
 
 /**
  * Pays the player whose link brought this one, once the newcomer has a saved account. Newcomers
@@ -28,6 +53,7 @@ const isSaved = (user: { email: string | null; googleId: string | null }) => use
 export async function rewardInviter(tx: Tx, userId: string) {
   const friend = await tx.user.findUniqueOrThrow({ where: { id: userId } });
   if (!friend.invitedById || !friend.gifts) return;
+  if (await tx.formerPlayer.count({ where: { hash: { in: identities(friend) } } })) return;
   // Serialises the inviter's rewards, so that parallel friends cannot exceed the daily limit.
   await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${friend.invitedById}::uuid FOR UPDATE`;
   const today = await tx.ledgerEntry.count({
@@ -48,6 +74,7 @@ export function createAccounts(db: Db) {
   async function requireUser(req: FastifyRequest) {
     const user = await currentUser(req);
     if (!user) throw new HttpError(401, "unauthorized");
+    if (user.bannedAt) throw new HttpError(403, "banned");
     return user;
   }
 

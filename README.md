@@ -19,7 +19,16 @@ Tests: `npm run migrate:test -w api` y `npm test`. Tipos: `npm run typecheck`.
 ## Servidor
 
 Primera vez: clonar el repo, `cp .env.example .env`, rellenarlo y ejecutar `./deploy.sh`.
-Después, cada despliegue es `./deploy.sh`: hace `git pull`, construye, migra y reinicia.
+Después, cada despliegue es `./deploy.sh`: avisa de lo que falte en `.env`, hace `git pull`, construye, migra y reinicia.
+
+Preparar un servidor nuevo (Debian o Ubuntu, como root):
+
+```sh
+curl -fsSL https://get.docker.com | sh
+git clone https://github.com/javierjzm/pixel-war.git && cd pixel-war
+cp .env.example .env && nano .env
+./deploy.sh
+```
 
 - Cloudflare en modo SSL **Full (strict)**. Caddy obtiene el certificado solo.
 - En el firewall de Hetzner, abrir 22, 80 y 443. Limitar 80 y 443 a las IP de Cloudflare.
@@ -42,6 +51,8 @@ Las banderas del mapa se empaquetan con `npm run build:flags` (repetir al añadi
 ## Pagos y anuncios
 
 Se activan al rellenar sus variables en `.env` (ver `.env.example`). Vacías, sus botones no aparecen.
+
+Al devolver un pago desde Stripe o PayPal, o si el banco lo anula, sus pintadas se retiran solas del saldo. Las ya usadas no se recuperan. Si ganas la disputa, devuélvelas con el comando `pintadas`.
 
 PayPal conviene con la tarifa de micropagos (se solicita a PayPal). Para probarlo sin dinero real: credenciales de sandbox y `PAYPAL_API=https://api-m.sandbox.paypal.com`.
 
@@ -71,7 +82,17 @@ Las menciones de perfiles privados solo llegan si ese perfil sigue a la cuenta d
 - Una cuenta de Google, una cuenta de juego.
 - Con el registro por correo: se ignoran los alias (`ana+1@`, puntos de Gmail) y se rechazan los correos temporales (`npm run update:disposable` actualiza la lista).
 - Cloudflare Turnstile en el registro, al rellenar `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`.
-- Las 20 pintadas gratis se dan una vez por navegador y a `GIFTS_PER_NETWORK` cuentas por IP cada 24 h. El resto puede jugar, sin regalo. Las redes móviles comparten IP: no conviene bajarlo mucho.
+- Las 10 pintadas gratis se dan una vez por navegador y a `GIFTS_PER_NETWORK` cuentas por IP cada 24 h. El resto puede jugar, sin regalo. Las redes móviles comparten IP: no conviene bajarlo mucho.
+
+## Moderación
+
+Los nombres ofensivos o que imitan al equipo se rechazan (`apps/api/src/names.ts`). Lo demás, desde el servidor:
+
+```sh
+docker compose exec api node src/admin.ts            # lista de comandos
+docker compose exec api node src/admin.ts resumen    # jugadores, casillas y ventas
+docker compose exec api node src/admin.ts expulsar NOMBRE
+```
 
 ## Backups
 

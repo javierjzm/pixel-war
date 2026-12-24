@@ -160,15 +160,8 @@ test("ads: minimum time, single reward, cooldown and daily cap", async () => {
 
 test("stripe webhook: signed, paid and credited once", async () => {
   const ana = await player("ana", "ES", 2);
-  const send = (paymentStatus: string, secret = stripe.webhookSecret) => {
-    const payload = JSON.stringify({
-      id: "evt_1",
-      object: "event",
-      type: "checkout.session.completed",
-      data: {
-        object: { id: "cs_1", payment_status: paymentStatus, metadata: { userId: ana.id, quantity: "50" } },
-      },
-    });
+  const event = (type: string, object: object, secret = stripe.webhookSecret) => {
+    const payload = JSON.stringify({ id: "evt_1", object: "event", type, data: { object } });
     const signature = new Stripe("test").webhooks.generateTestHeaderString({ payload, secret });
     return app.inject({
       method: "POST",
@@ -177,17 +170,35 @@ test("stripe webhook: signed, paid and credited once", async () => {
       headers: { "content-type": "application/json", "stripe-signature": signature },
     });
   };
+  const metadata = { userId: ana.id, quantity: "50" };
+  const send = (payment_status: string, secret?: string) =>
+    event("checkout.session.completed", { id: "cs_1", payment_intent: "pi_1", payment_status, metadata }, secret);
   assert.equal((await send("paid", "whsec_wrong")).statusCode, 400);
   assert.equal((await send("unpaid")).statusCode, 200);
   assert.equal(await balanceOf(ana.id), 2);
   await Promise.all([send("paid"), send("paid"), send("paid")]);
   assert.equal(await balanceOf(ana.id), 52);
   assert.equal((await post("/api/shop/checkout", { quantity: 5 }, ana.session)).json().field, "quantity");
+  assert.equal((await post("/api/shop/checkout", { quantity: 10 }, ana.session)).json().field, "consent");
+
+  // Refunds are told as a running total, and may arrive twice.
+  const refund = (cents: number, payment_intent = "pi_1") => event("charge.refunded", { payment_intent, amount_refunded: cents });
+  await Promise.all([refund(200), refund(200)]);
+  assert.equal(await balanceOf(ana.id), 32);
+  await refund(300);
+  await refund(200);
+  await refund(500, "pi_unknown");
+  assert.equal(await balanceOf(ana.id), 22);
+  // A chargeback after spending: what is left goes, never below zero.
+  await db.user.update({ where: { id: ana.id }, data: { balance: 4 } });
+  await event("charge.dispute.created", { payment_intent: "pi_1", amount: 500 });
+  await event("charge.dispute.created", { payment_intent: "pi_1", amount: 500 });
+  assert.equal(await balanceOf(ana.id), 0);
 });
 
 /** Stands in for PayPal's API, with the response shapes of its published specification. */
 function fakePayPal(t: TestContext) {
-  type Order = { status: string; custom_id: string; amount: { currency_code: string; value: string }; captures: object[] };
+  type Order = { status: string; custom_id: string; amount: { currency_code: string; value: string }; captures: object[]; refunds: object[] };
   const orders = new Map<string, Order>();
   const state = { orders, captureStatus: "COMPLETED", decline: false, charges: 0 };
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit = {}) => {
@@ -196,8 +207,13 @@ function fakePayPal(t: TestContext) {
     if (path === "/v2/checkout/orders") {
       const [unit] = JSON.parse(String(init.body)).purchase_units;
       const id = `ORDER${orders.size + 1}`;
-      orders.set(id, { status: "PAYER_ACTION_REQUIRED", ...unit, captures: [] });
+      orders.set(id, { status: "PAYER_ACTION_REQUIRED", ...unit, captures: [], refunds: [] });
       return Response.json({ id, links: [{ rel: "payer-action", href: `https://paypal.test/checkoutnow?token=${id}` }] });
+    }
+    const captured = /^\/v2\/payments\/captures\/CAP(\w+)$/.exec(path)?.[1];
+    if (captured) {
+      if (!orders.has(captured)) return Response.json({}, { status: 404 });
+      return Response.json({ supplementary_data: { related_ids: { order_id: captured } } });
     }
     const [, id, action] = /^\/v2\/checkout\/orders\/(\w+)(\/capture)?$/.exec(path)!;
     const order = orders.get(id!);
@@ -209,8 +225,8 @@ function fakePayPal(t: TestContext) {
       order.captures = [{ id: `CAP${id}`, status: state.captureStatus, amount: order.amount }];
       return Response.json({ id }, { status: 201 });
     }
-    const { status, custom_id, amount, captures } = order;
-    const payments = captures.length ? { payments: { captures } } : {};
+    const { status, custom_id, amount, captures, refunds } = order;
+    const payments = captures.length ? { payments: { captures, refunds } } : {};
     return Response.json({ id, status, purchase_units: [{ custom_id, amount, ...payments }] });
   });
   return state;
@@ -219,7 +235,7 @@ function fakePayPal(t: TestContext) {
 test("paypal: charged and credited once, whoever arrives first", async (t) => {
   const paypal = fakePayPal(t);
   const ana = await player("ana", "ES", 2);
-  const { url } = (await post("/api/shop/paypal", { quantity: 10 }, ana.session)).json();
+  const { url } = (await post("/api/shop/paypal", { quantity: 10, consent: true }, ana.session)).json();
   assert.equal(url, "https://paypal.test/checkoutnow?token=ORDER1");
   const order = paypal.orders.get("ORDER1")!;
   assert.deepEqual(order.amount, { currency_code: "EUR", value: "1.00" });
@@ -246,7 +262,7 @@ test("paypal: declined, pending or altered payments give nothing", async (t) => 
   const paypal = fakePayPal(t);
   const ana = await player("ana", "ES", 0);
   const buy = async () => {
-    const { url } = (await post("/api/shop/paypal", { quantity: 25 }, ana.session)).json();
+    const { url } = (await post("/api/shop/paypal", { quantity: 25, consent: true }, ana.session)).json();
     const id = new URL(url).searchParams.get("token")!;
     paypal.orders.get(id)!.status = "APPROVED";
     return { id, order: paypal.orders.get(id)! };
@@ -276,4 +292,29 @@ test("paypal: declined, pending or altered payments give nothing", async (t) => 
     },
   });
   assert.equal(await balanceOf(ana.id), 25);
+});
+
+test("paypal: refunds take the paints back once, and forged ones do nothing", async (t) => {
+  const paypal = fakePayPal(t);
+  const ana = await player("ana", "ES", 0);
+  await post("/api/shop/paypal", { quantity: 25, consent: true }, ana.session);
+  const order = paypal.orders.get("ORDER1")!;
+  order.status = "APPROVED";
+  await post("/api/shop/paypal/capture", { orderId: "ORDER1" }, ana.session);
+  assert.equal(await balanceOf(ana.id), 25);
+
+  const notify = (event_type: string, resource: object) =>
+    app.inject({ method: "POST", url: "/api/shop/paypal/webhook", payload: { event_type, resource } });
+  const refund = { id: "REF1", links: [{ href: "https://api.paypal.test/v2/payments/captures/CAPORDER1" }] };
+  await notify("PAYMENT.CAPTURE.REFUNDED", refund);
+  assert.equal((await notify("PAYMENT.CAPTURE.REVERSED", { id: "CAPNOPE" })).statusCode, 404);
+  assert.equal(await balanceOf(ana.id), 25);
+
+  Object.assign(order.captures[0]!, { status: "PARTIALLY_REFUNDED" });
+  order.refunds.push({ status: "COMPLETED", amount: { value: "1.00" } });
+  await Promise.all([notify("PAYMENT.CAPTURE.REFUNDED", refund), notify("PAYMENT.CAPTURE.REFUNDED", refund)]);
+  assert.equal(await balanceOf(ana.id), 15);
+  Object.assign(order.captures[0]!, { status: "REFUNDED" });
+  await notify("PAYMENT.CAPTURE.REVERSED", { id: "CAPORDER1" });
+  assert.equal(await balanceOf(ana.id), 0);
 });

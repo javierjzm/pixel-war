@@ -129,9 +129,10 @@ h1, h2 { font-family: var(--display); font-weight: 700; line-height: .93; }
 .share [role="status"], .share .friends { color: var(--text); }
 .share [role="status"] svg { width: 16px; height: 16px; vertical-align: -3px; color: var(--lime); }
 .share .friends b { color: var(--lime); }
-.legal { display: flex; gap: 22px; margin-top: 20px; font-size: 13px; color: var(--muted); }
-.legal a { text-decoration: none; }
-.legal a:hover { text-decoration: underline; }
+.delete { margin-top: 14px; font-size: 13px; }
+.delete .error { display: block; }
+footer, footer nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 22px; }
+footer a { padding: 4px 0; }
 
 .legal-page { max-width: 760px; margin: 48px auto; padding: 40px; }
 .legal-page h1 { margin-bottom: 24px; font-size: 56px; }
@@ -141,7 +142,7 @@ footer { margin-top: 24px; padding-block: 14px 24px; font-size: 13px; color: var
 
 .enter { width: auto; padding-inline: 44px; }
 
-.message { display: grid; place-content: center; justify-items: center; min-height: 60vh; }
+.message { display: grid; place-content: center; justify-items: center; min-height: 60vh; text-align: center; }
 .game { display: grid; gap: 18px 22px; grid-template-columns: minmax(0, 1fr) 416px; }
 .game > * { min-width: 0; }
 .game-title { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: 30px 0 14px; }
@@ -232,6 +233,9 @@ footer { margin-top: 24px; padding-block: 14px 24px; font-size: 13px; color: var
 .other input { width: 110px; height: 40px; padding: 0 10px; font: 18px var(--mono); text-align: right; background: #142434; border: 1px solid var(--line); border-radius: 6px; }
 .after { padding: 12px 15px; background: #1a2b25; border: 1px solid #35503a; border-radius: 8px; }
 .after b, .total b { margin-left: auto; font: 16px var(--mono); color: var(--lime); }
+.consent { display: flex; align-items: flex-start; gap: 11px; margin-top: 16px; font-size: 14px; color: var(--muted); }
+.consent input { flex: none; width: 20px; height: 20px; margin-top: 1px; accent-color: var(--lime); }
+.consent a { color: var(--text); }
 .total { font-size: 17px; font-weight: 700; }
 .total b { font-size: 34px; color: var(--text); }
 .methods { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 14px; }

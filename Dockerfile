@@ -6,7 +6,7 @@ COPY apps/web/package.json apps/web/
 RUN npm ci
 
 FROM deps AS web-build
-ARG VITE_LEGAL_NAME VITE_LEGAL_EMAIL
+ARG VITE_LEGAL_NAME VITE_LEGAL_TAX_ID VITE_LEGAL_ADDRESS VITE_LEGAL_EMAIL
 COPY shared shared
 COPY apps/web apps/web
 RUN npm run build -w web

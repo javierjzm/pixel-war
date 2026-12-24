@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { PAINT_PRICE_CENTS } from "../../../shared/game.ts";
-import { type Accounts, credit } from "./accounts.ts";
+import { type Accounts, credit, revoke } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { checkoutBody } from "./shop.ts";
@@ -29,6 +29,9 @@ const orderSchema = z.object({
                 }),
               )
               .default([]),
+            refunds: z
+              .array(z.object({ status: z.string(), amount: z.object({ value: z.string() }) }))
+              .default([]),
           })
           .optional(),
       }),
@@ -42,6 +45,14 @@ const webhookBody = z.object({
     id: z.string().optional(),
     supplementary_data: z.object({ related_ids: z.object({ order_id: orderId.optional() }) }).optional(),
   }),
+});
+
+const refundedBody = z.object({
+  event_type: z.string(),
+  resource: z.object({ id: z.string(), links: z.array(z.object({ href: z.string() })).default([]) }),
+});
+const captureSchema = z.object({
+  supplementary_data: z.object({ related_ids: z.object({ order_id: orderId }) }),
 });
 
 const price = (quantity: number) => ((quantity * PAINT_PRICE_CENTS) / 100).toFixed(2);
@@ -115,6 +126,28 @@ export async function registerPayPal(app: FastifyInstance, options: Options) {
     return { status: "completed", paints: quantity };
   }
 
+  /** Takes back the paints of a refunded or reversed payment, again by what PayPal says about the order. */
+  async function takeBack(body: unknown) {
+    const { event_type: type, resource } = refundedBody.parse(body);
+    // The notice carries either the capture or a refund that links to it.
+    const linked = resource.links.map(({ href }) => /\/payments\/captures\/([A-Z0-9]+)$/.exec(href)?.[1]).find(Boolean);
+    const captureId = z.string().regex(/^[A-Z0-9]{1,36}$/).parse(linked ?? resource.id);
+    const res = await call("GET", `/v2/payments/captures/${captureId}`);
+    if (res.status === 404) throw new HttpError(404, "capture_not_found");
+    if (!res.ok) throw new Error(`PayPal capture ${captureId}: HTTP ${res.status}`);
+    const { related_ids: related } = captureSchema.parse(await res.json()).supplementary_data;
+    const [unit] = (await readOrder(related.order_id)).purchase_units;
+    const [, quantity] = purchase.parse(unit!.custom_id.split(":"));
+    const { captures = [], refunds = [] } = unit!.payments ?? {};
+    const capture = captures.find(({ id }) => id === captureId);
+    const cents = refunds
+      .filter(({ status }) => status === "COMPLETED")
+      .reduce((sum, { amount }) => sum + Math.round(Number(amount.value) * 100), 0);
+    const total = capture?.status === "REFUNDED" ? quantity : Math.ceil(cents / PAINT_PRICE_CENTS);
+    if (!total) return app.log.error(`${type} for capture ${captureId} without a refund: check it by hand`);
+    await db.$transaction((tx) => revoke(tx, `paypal:${captureId}`, total));
+  }
+
   app.post("/api/shop/paypal", async (req) => {
     assertStarted();
     const user = await accounts.requireSaved(req);
@@ -168,7 +201,7 @@ export async function registerPayPal(app: FastifyInstance, options: Options) {
       if (type === "CHECKOUT.ORDER.APPROVED") await settle(orderId.parse(resource.id));
       else if (type === "PAYMENT.CAPTURE.COMPLETED") {
         await settle(orderId.parse(resource.supplementary_data?.related_ids.order_id));
-      }
+      } else if (type === "PAYMENT.CAPTURE.REFUNDED" || type === "PAYMENT.CAPTURE.REVERSED") await takeBack(req.body);
       return { received: true };
     },
   );

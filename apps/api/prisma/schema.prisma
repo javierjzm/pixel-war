@@ -27,6 +27,7 @@ model User {
   gifts       Boolean       @default(true)
   /// Network that activated the account. Erased after 24 hours.
   network     String?
+  bannedAt    DateTime?     @db.Timestamptz
   createdAt   DateTime      @default(now()) @db.Timestamptz
   tokens      LoginToken[]
   sessions    Session[]
@@ -42,6 +43,13 @@ model User {
 
   @@index([network])
   @@index([invitedById])
+}
+
+/// Google account or mailbox of a player who deleted the account. It can come back, but does not
+/// count again as somebody's new friend.
+model FormerPlayer {
+  hash   String   @id
+  leftAt DateTime @default(now()) @db.Timestamptz
 }
 
 /// Browser that has already opened an account, identified by a random cookie.

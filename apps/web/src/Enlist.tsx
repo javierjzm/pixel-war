@@ -184,7 +184,7 @@ export function Enlist({ view, setView, token }: Props) {
         </label>
         {config?.captcha && <Turnstile key={attempt} siteKey={config.captcha} locale={locale} onToken={setCaptcha} onError={() => setError("err_captcha")} />}
         {alert}
-        <button className="primary" disabled={busy}>{t(busy ? "sending" : "submit")}</button>
+        <button className="primary" disabled={busy}>{t(busy ? "sending" : started ? "submitLive" : "submit")}</button>
         <p className="muted small">{t(byEmail ? "mailNote" : "guestNote")}</p>
         {config?.email && <button type="button" className="link" onClick={() => setByEmail(!byEmail)}>{t(byEmail ? "useGuest" : "useEmail")}</button>}
       </form>
@@ -195,8 +195,31 @@ export function Enlist({ view, setView, token }: Props) {
     <aside className="enlist panel" id="alistate">
       {content}
       <ShareBox />
-      <nav className="legal"><Link href="/privacidad">{t("privacy")}</Link><Link href="/reglas">{t("rules")}</Link></nav>
+      {me && <DeleteAccount />}
     </aside>
+  );
+}
+
+function DeleteAccount() {
+  const { me, forget } = useSession();
+  const { t } = useT();
+  const [error, setError] = useState<Key | null>(null);
+
+  async function remove() {
+    if (!confirm(t("deleteConfirm").replace("{n}", String(me!.balance)))) return;
+    try {
+      await api("/account/delete");
+      forget();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.key : "err_error");
+    }
+  }
+
+  return (
+    <p className="delete">
+      <button type="button" className="link" onClick={remove}>{t("deleteAccount")}</button>
+      {error && <span className="error" role="alert">{t(error)}</span>}
+    </p>
   );
 }
 

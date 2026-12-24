@@ -1,10 +1,14 @@
-import { useT } from "./i18n.ts";
+import { INVITES_PER_DAY, MAX_PURCHASE, MIN_PURCHASE, PAINT_PRICE_CENTS } from "../../../shared/game.ts";
+import { formatEuros, formatNumber, useT } from "./i18n.ts";
 import { Link } from "./router.tsx";
-import { INVITES_PER_DAY } from "../../../shared/game.ts";
 import { useSession } from "./session.ts";
 
-const owner = import.meta.env.VITE_LEGAL_NAME || "[pendiente de completar]";
-const contact = import.meta.env.VITE_LEGAL_EMAIL || "[pendiente de completar]";
+const PENDING = "[pendiente de completar]";
+const { VITE_LEGAL_NAME, VITE_LEGAL_TAX_ID, VITE_LEGAL_ADDRESS, VITE_LEGAL_EMAIL } = import.meta.env;
+const owner = [VITE_LEGAL_NAME || PENDING, VITE_LEGAL_TAX_ID && `NIF ${VITE_LEGAL_TAX_ID}`, VITE_LEGAL_ADDRESS]
+  .filter(Boolean)
+  .join(", ");
+export const contact: string = VITE_LEGAL_EMAIL;
 
 export function Rules() {
   const { t, locale } = useT();
@@ -26,6 +30,7 @@ export function Rules() {
           <li>El ranking cuenta las casillas que cada bandera controla en este momento.</li>
           {config?.ads && <li>Cada anuncio completo da 1 pintada. Hay que esperar 5 minutos entre anuncios, con un máximo de {config.ads.dailyLimit} cada 24 horas.</li>}
           {config?.shop && <li>También puedes comprar pintadas a 0,10 € cada una.</li>}
+          <li>No se permiten nombres ofensivos, cuentas falsas ni programas que jueguen por ti. Podemos cambiar el nombre o expulsar a quien lo haga.</li>
         </ul>
       ) : (
         <ul>
@@ -41,6 +46,7 @@ export function Rules() {
           <li>The ranking counts the tiles each flag controls right now.</li>
           {config?.ads && <li>Each completed ad gives 1 paint. You must wait 5 minutes between ads, up to {config.ads.dailyLimit} every 24 hours.</li>}
           {config?.shop && <li>You can also buy paints at €0.10 each.</li>}
+          <li>Offensive names, fake accounts and programs that play for you are not allowed. We may rename or remove anyone who uses them.</li>
         </ul>
       )}
       <Link href="/">{t("home")}</Link>
@@ -56,7 +62,7 @@ export function Privacy() {
       <h1>{t("privacy")}</h1>
       {locale === "es" ? (
         <>
-          <p><strong>Responsable:</strong> {owner}. <strong>Contacto:</strong> {contact}.</p>
+          <p><strong>Responsable:</strong> {owner}. <strong>Contacto:</strong> {contact || PENDING}.</p>
           <p>Guardamos tu nombre de jugador, la bandera que eliges y los movimientos de tu saldo de pintadas{config?.email && ", y tu correo si te registras con él"}. Los usamos para crear tu cuenta y hacer funcionar el juego.</p>
           <p>Tu nombre de jugador y tu bandera son públicos en el ranking y en las casillas que pintas. Tu nombre también aparece en tu enlace de invitación. Si entras por el enlace de otro jugador, guardamos quién te invitó para darle su premio.</p>
           {config?.google && <p>Si guardas tu cuenta con Google, guardamos el identificador que Google nos da para reconocerte. Google también nos envía tu correo, pero no lo guardamos ni lo usamos.</p>}
@@ -66,11 +72,12 @@ export function Privacy() {
           {config?.instagram && <p>Si nos mencionas en una story, Instagram nos avisa y te respondemos con un código. Guardamos una huella de tu identificador de Instagram para dar el premio una sola vez, no tu usuario ni la story.</p>}
           {config?.captcha && <p>Al registrarte, Cloudflare Turnstile comprueba que no eres un robot. Para ello recibe tu IP y datos técnicos de tu navegador.</p>}
           <p>Usamos dos cookies: una mantiene tu sesión, hasta 180 días después de tu última visita, y otra, con un número aleatorio, reconoce el navegador durante un año para no repetir el regalo de bienvenida. Al entrar con Google se añade otra que dura como mucho 10 minutos. No usamos cookies de publicidad ni de analítica.</p>
-          <p>Para acceder a tus datos, corregirlos o borrarlos, escribe al contacto indicado. También puedes reclamar ante la Agencia Española de Protección de Datos.</p>
+          <p>Puedes borrar tu cuenta en la página de inicio, debajo de tu perfil. Tus casillas se quedan en el mapa sin tu nombre. Si la tenías guardada, conservamos solo una huella de tu identificador, para no volver a premiar a quien te invitó. Las copias de seguridad se borran a los 14 días.</p>
+          <p>Para acceder a tus datos o corregirlos, escribe al contacto indicado. También puedes reclamar ante la Agencia Española de Protección de Datos.</p>
         </>
       ) : (
         <>
-          <p><strong>Controller:</strong> {owner}. <strong>Contact:</strong> {contact}.</p>
+          <p><strong>Controller:</strong> {owner}. <strong>Contact:</strong> {contact || PENDING}.</p>
           <p>We store your player name, chosen flag and changes to your paint balance{config?.email && ", and your email if you sign up with it"}. We use them to create your account and run the game.</p>
           <p>Your player name and flag are public in the ranking and on the tiles you paint. Your name also appears in your invite link. If you come through another player's link, we store who invited you to give them their reward.</p>
           {config?.google && <p>If you save your account with Google, we store the identifier Google gives us to recognise you. Google also sends us your email, but we neither store nor use it.</p>}
@@ -80,7 +87,47 @@ export function Privacy() {
           {config?.instagram && <p>If you mention us in a story, Instagram notifies us and we reply with a code. We keep a fingerprint of your Instagram identifier so the reward is given only once, not your username or the story.</p>}
           {config?.captcha && <p>When you sign up, Cloudflare Turnstile checks that you are not a robot. To do so it receives your IP and technical data about your browser.</p>}
           <p>We use two cookies: one keeps you logged in, for up to 180 days after your last visit, and the other, a random number, recognises the browser for a year so the welcome gift is not repeated. Signing in with Google adds another that lasts 10 minutes at most. We use no advertising or analytics cookies.</p>
-          <p>To access, correct or delete your data, write to the contact above. You can also complain to the Spanish Data Protection Agency.</p>
+          <p>You can delete your account on the home page, below your profile. Your tiles stay on the map without your name. If the account was saved, we keep only a fingerprint of your identifier, so whoever invited you is not rewarded again. Backups are erased after 14 days.</p>
+          <p>To access or correct your data, write to the contact above. You can also complain to the Spanish Data Protection Agency.</p>
+        </>
+      )}
+      <Link href="/">{t("home")}</Link>
+    </article>
+  );
+}
+
+export function Terms() {
+  const { t, locale } = useT();
+  const price = formatEuros(PAINT_PRICE_CENTS, locale);
+  const [min, max] = [MIN_PURCHASE, MAX_PURCHASE].map((paints) => `${formatNumber(paints, locale)} (${formatEuros(paints * PAINT_PRICE_CENTS, locale)})`);
+  return (
+    <article className="legal-page panel">
+      <h1>{t("terms")}</h1>
+      {locale === "es" ? (
+        <>
+          <p><strong>Vendedor:</strong> {owner}. <strong>Contacto:</strong> {contact || PENDING}.</p>
+          <p><strong>Qué compras.</strong> Pintadas para usar en este juego. Cada una coloca tu bandera en una casilla. Es contenido digital: no tiene valor fuera del juego, no se puede cambiar por dinero ni pasar a otra cuenta.</p>
+          <p><strong>Las casillas no son tuyas para siempre.</strong> Cualquier jugador puede pintar encima de las tuyas en cualquier momento, y eso no da derecho a reembolso.</p>
+          <p><strong>Precio.</strong> {price} por pintada, impuestos incluidos. Puedes comprar desde {min} hasta {max} en cada pago. El total se muestra antes de pagar.</p>
+          <p><strong>Entrega.</strong> Las pintadas se suman a tu saldo cuando se confirma el pago, normalmente en segundos. Si no te llegan, escríbenos.</p>
+          <p><strong>Desistimiento.</strong> Por ley tienes 14 días para arrepentirte de una compra a distancia. Al comprar pides recibir las pintadas al momento y aceptas que, una vez entregadas, pierdes ese derecho.</p>
+          <p><strong>Reembolsos.</strong> Si hubo un error en el cobro o no recibiste tus pintadas, te devolvemos el dinero. Al devolver un pago se retiran sus pintadas de tu saldo.</p>
+          <p><strong>Menores.</strong> Para comprar debes ser mayor de edad o tener permiso de tu padre, madre o tutor.</p>
+          <p><strong>Expulsiones.</strong> Quien incumpla las reglas del juego puede perder su cuenta.</p>
+          <p>Se aplica la ley española. Si vives en otro país de la Unión Europea, conservas la protección de las normas de consumo de tu país.</p>
+        </>
+      ) : (
+        <>
+          <p><strong>Seller:</strong> {owner}. <strong>Contact:</strong> {contact || PENDING}.</p>
+          <p><strong>What you buy.</strong> Paints to use in this game. Each one places your flag on one tile. They are digital content: they have no value outside the game and cannot be exchanged for money or moved to another account.</p>
+          <p><strong>Tiles are not yours for ever.</strong> Any player can paint over yours at any time, and that gives no right to a refund.</p>
+          <p><strong>Price.</strong> {price} per paint, taxes included. You can buy from {min} to {max} in each payment. The total is shown before you pay.</p>
+          <p><strong>Delivery.</strong> Paints are added to your balance when the payment is confirmed, normally within seconds. If they do not arrive, write to us.</p>
+          <p><strong>Right of withdrawal.</strong> By law you have 14 days to change your mind about a distance purchase. When you buy, you ask to receive the paints at once and accept that you lose that right once they are delivered.</p>
+          <p><strong>Refunds.</strong> If you were charged by mistake or did not receive your paints, we return your money. When a payment is refunded, its paints are removed from your balance.</p>
+          <p><strong>Minors.</strong> To buy you must be of legal age or have permission from your parent or guardian.</p>
+          <p><strong>Removal.</strong> Anyone who breaks the rules of the game may lose the account.</p>
+          <p>Spanish law applies. If you live in another European Union country, you keep the protection of your own country's consumer rules.</p>
         </>
       )}
       <Link href="/">{t("home")}</Link>

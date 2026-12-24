@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { DEFAULT_START, type PublicConfig } from "../../../shared/game.ts";
-import { api, get, type Profile } from "./api.ts";
+import { api, ApiError, get, type Profile } from "./api.ts";
 import { Countdown } from "./Countdown.tsx";
 import { Enlist, type View } from "./Enlist.tsx";
 import { Flag } from "./flags.tsx";
@@ -8,7 +8,7 @@ import { Globe } from "./Globe.tsx";
 import { dictionaries, type Key, type Locale, LocaleContext } from "./i18n.ts";
 import { PixelsIcon } from "./icons.tsx";
 import { isInvite } from "./invite.ts";
-import { Privacy, Rules } from "./Legal.tsx";
+import { contact, Privacy, Rules, Terms } from "./Legal.tsx";
 import { Link, navigate, usePath } from "./router.tsx";
 import { type Session, SessionContext } from "./session.ts";
 import { WorldMap } from "./WorldMap.tsx";
@@ -57,7 +57,8 @@ export function App() {
         setMe(profile);
         setView((current) => (current === "activate" ? current : "profile"));
       },
-      () => {}, // Logged out, or the API is restarting.
+      // Otherwise logged out, or the API is restarting.
+      (error) => error instanceof ApiError && error.key === "err_banned" && setFlash("err_banned"),
     );
     get<PublicConfig>("/config").then(setConfig, () => {});
     const onHash = () => {
@@ -93,22 +94,47 @@ export function App() {
   const logout = async () => {
     if (me && !me.saved && !confirm(t("logoutGuest"))) return;
     await api("/logout").catch(() => {});
+    forget();
+  };
+
+  const forget = () => {
     setMe(null);
     setView("register");
   };
 
-  const session: Session = { me, setMe, config, started, startsAt };
+  const session: Session = { me, setMe, config, started, startsAt, forget };
   const onMap = path === "/mapa" || path.startsWith("/mapa/");
   const link = (href: string, key: Key, current: boolean) => (
     <Link href={href} aria-current={current ? "page" : undefined}>{t(key)}</Link>
   );
+
+  const titles: Record<string, Key> = {
+    "/ranking": "ranking",
+    "/reglas": "howTo",
+    "/privacidad": "privacy",
+    "/condiciones": "terms",
+  };
+  const home = path === "/" || isInvite(path);
+  const title = onMap ? "map" : titles[path] ?? (home ? null : "notFound");
+  useEffect(() => {
+    document.title = title ? `${dictionaries[locale][title]} · Pixel World War I` : "Pixel World War I";
+  }, [title, locale]);
 
   let page;
   if (onMap || path === "/ranking") {
     page = <Suspense fallback={<main className="message"><p role="status">{t("loading")}</p></main>}><Game /></Suspense>;
   } else if (path === "/reglas") page = <main><Rules /></main>;
   else if (path === "/privacidad") page = <main><Privacy /></main>;
-  else {
+  else if (path === "/condiciones") page = <main><Terms /></main>;
+  else if (!home) {
+    page = (
+      <main className="message">
+        <h1>{t("notFound")}</h1>
+        <p className="muted">{t("notFoundNote")}</p>
+        <Link className="primary button" href="/">{t("home")}</Link>
+      </main>
+    );
+  } else {
     page = (
       <main className="home">
         <section className="hero">
@@ -163,7 +189,15 @@ export function App() {
           <p className="flash panel" role="status">{t(flash)}<button type="button" className="link" onClick={() => setFlash(null)}>{t("close")}</button></p>
         )}
         {page}
-        <footer>Pixel World War I</footer>
+        <footer>
+          <span>Pixel World War I</span>
+          <nav>
+            <Link href="/reglas">{t("rules")}</Link>
+            <Link href="/condiciones">{t("terms")}</Link>
+            <Link href="/privacidad">{t("privacy")}</Link>
+            {contact && <a href={`mailto:${contact}`}>{t("contact")}</a>}
+          </nav>
+        </footer>
       </SessionContext>
     </LocaleContext>
   );

@@ -11,7 +11,7 @@ import { MapView } from "./mapView.ts";
 import { Ranking } from "./Ranking.tsx";
 import { Link, navigate, usePath } from "./router.tsx";
 import { useSession } from "./session.ts";
-import { Shop } from "./Shop.tsx";
+import { BALANCE_BEFORE, Shop } from "./Shop.tsx";
 import { GameStore, TERRITORIES } from "./store.ts";
 import { Territory } from "./Territory.tsx";
 
@@ -164,7 +164,9 @@ function MapPage({ store }: { store: GameStore }) {
     if (new URLSearchParams(location.search).get("pago") !== "ok") return;
     history.replaceState(null, "", location.pathname);
     setNotice(t("payPending"));
-    let before: number | null = null;
+    const stored = sessionStorage.getItem(BALANCE_BEFORE);
+    let before = stored === null ? null : Number(stored);
+    sessionStorage.removeItem(BALANCE_BEFORE);
     let tries = 0;
     const id = setInterval(async () => {
       const profile = await get<Profile>("/me").catch(() => null);

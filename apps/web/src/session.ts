@@ -9,6 +9,8 @@ export type Session = {
   config: PublicConfig | null;
   started: boolean;
   startsAt: number;
+  /** Back to the state of a visitor without an account. */
+  forget: () => void;
 };
 
 export const SessionContext = createContext<Session | null>(null);
