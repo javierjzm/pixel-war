@@ -1,5 +1,5 @@
 #!/bin/sh
-# Daily dump, kept 14 days, optionally copied off-site.
+# A dump every 6 hours, kept 14 days, optionally copied off-site.
 set -u
 trap 'exit 0' TERM INT
 
@@ -12,7 +12,7 @@ while true; do
     if [ -n "${BACKUP_REMOTE:-}" ]; then
       rclone copy "$file" "$BACKUP_REMOTE" && echo "off-site ok" || echo "OFF-SITE BACKUP FAILED" >&2
     fi
-    delay=86400
+    delay=21600
   else
     rm -f "$file.partial"
     echo "BACKUP FAILED, retrying in 10 minutes" >&2

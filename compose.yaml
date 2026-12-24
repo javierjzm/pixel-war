@@ -77,7 +77,8 @@ services:
     restart: unless-stopped
     logging: *logging
     depends_on:
-      db: { condition: service_healthy }
+      # Not before the tables exist: the first copy would be empty.
+      api: { condition: service_healthy }
     environment:
       PGHOST: db
       PGUSER: pixelwar

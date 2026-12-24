@@ -96,7 +96,7 @@ docker compose exec api node src/admin.ts expulsar NOMBRE
 
 ## Backups
 
-El servicio `backup` guarda una copia en `./backups` al arrancar y cada 24 h, durante 14 días. Con `BACKUP_REMOTE` la sube también fuera.
+El servicio `backup` guarda una copia en `./backups` al arrancar y cada 6 h, durante 14 días. Con `BACKUP_REMOTE` la sube también fuera.
 
 ```sh
 docker compose stop api

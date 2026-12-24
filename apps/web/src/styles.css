@@ -143,6 +143,7 @@ footer { margin-top: 24px; padding-block: 14px 24px; font-size: 13px; color: var
 .enter { width: auto; padding-inline: 44px; }
 
 .message { display: grid; place-content: center; justify-items: center; min-height: 60vh; text-align: center; }
+.message h1 { margin-bottom: 10px; }
 .game { display: grid; gap: 18px 22px; grid-template-columns: minmax(0, 1fr) 416px; }
 .game > * { min-width: 0; }
 .game-title { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: 30px 0 14px; }
