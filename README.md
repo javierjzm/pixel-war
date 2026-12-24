@@ -51,6 +51,8 @@ Cada jugador con cuenta guardada tiene su enlace, `/i/<nombre>`, y una imagen pa
 
 El sticker del enlace lo pega el jugador: Instagram no deja ponerlo desde una web.
 
+La vista previa en WhatsApp, X, etc. sale de las etiquetas `og:` de `apps/web/index.html` y de `apps/web/public/preview.jpg`. Caddy pone el nombre del jugador en el título; usa `PUBLIC_URL`, que debe ser el dominio real.
+
 ## Mención en Instagram (opcional)
 
 Sin configurar, no aparece. Configurado, da otras 10 pintadas: el jugador menciona la cuenta en su story, recibe un código por mensaje y lo escribe en la web. Un premio por cuenta de Instagram.

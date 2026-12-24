@@ -28,6 +28,7 @@
 		@pages not path /assets/*
 		header @pages Cache-Control "no-cache"
 		try_files {path} /index.html
+		templates
 		file_server
 	}
 }
