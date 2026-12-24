@@ -14,6 +14,14 @@ export const INVITES_PER_DAY = 10;
 export const AD_REWARD = 1;
 export const AD_COOLDOWN_SECONDS = 300;
 
+/** The race for the most paints of each month, Madrid time. Every month starts from zero. */
+export type Months = {
+  /** Null before the start and after the end. */
+  current: { month: string; endsAt: string; standings: { country: string; paints: number }[] } | null;
+  /** Newest first, "2027-01". Several countries only if they tied; months without paints are left out. */
+  winners: { month: string; countries: string[]; paints: number }[];
+};
+
 export type PublicConfig = {
   startsAt: string;
   endsAt: string;

@@ -5,9 +5,10 @@ import { Countdown } from "./Countdown.tsx";
 import { Enlist, type View } from "./Enlist.tsx";
 import { Flag } from "./flags.tsx";
 import { Globe } from "./Globe.tsx";
-import { dictionaries, type Key, type Locale, LocaleContext } from "./i18n.ts";
+import { dictionaries, formatMoment, type Key, type Locale, LocaleContext } from "./i18n.ts";
 import { PixelsIcon } from "./icons.tsx";
 import { isInvite } from "./invite.ts";
+import { MonthRace } from "./Months.tsx";
 import { contact, Privacy, Rules, Terms } from "./Legal.tsx";
 import { Result } from "./Result.tsx";
 import { Link, navigate, usePath } from "./router.tsx";
@@ -153,8 +154,8 @@ export function App() {
           ) : started ? (
             <>
               <Link className="primary button enter" href="/mapa">{t("enterMap")}</Link>
-              <p className="muted ends">{t("endsIn")}</p>
-              <Countdown to={endsAt} />
+              <MonthRace />
+              <p className="muted ends">{t("endsOn").replace("{date}", formatMoment(endsAt, locale))}</p>
             </>
           ) : (
             <><p className="muted">{t("start")}</p><Countdown to={startsAt} /></>

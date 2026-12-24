@@ -8,6 +8,7 @@ import { GoogleButton, InAppWarning } from "./Google.tsx";
 import { countryName, formatMoment, type Key, useT } from "./i18n.ts";
 import { BackIcon, CheckIcon, CloseIcon, FullscreenIcon, PlayIcon, SearchIcon } from "./icons.tsx";
 import { Modal } from "./Modal.tsx";
+import { MonthWinners } from "./Months.tsx";
 import { MapView } from "./mapView.ts";
 import { Ranking } from "./Ranking.tsx";
 import { Link, navigate, usePath } from "./router.tsx";
@@ -66,7 +67,7 @@ const useStoreVersion = (store: GameStore) => useSyncExternalStore(store.subscri
 
 function RankingPage({ store }: { store: GameStore }) {
   useStoreVersion(store);
-  return <main className="ranking-page"><Ranking store={store} /></main>;
+  return <main className="ranking-page"><Ranking store={store} /><MonthWinners /></main>;
 }
 
 const normalize = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();

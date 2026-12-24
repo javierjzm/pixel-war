@@ -348,3 +348,33 @@ test("after the end nobody can paint, watch ads or pay, and the winner is final"
   assert.equal((await post("/api/paint", { tile: 9 }, leo.session, closing)).statusCode, 200);
   await closing.close();
 });
+
+test("each month has its own winner, by Madrid time and from zero", async () => {
+  const add = (country: string, at: string, count: number) =>
+    db.paint.createMany({ data: Array.from({ length: count }, () => ({ cell: 1, country, createdAt: new Date(at) })) });
+  await add("FR", "2026-09-09T12:00:00Z", 9); // Before the start.
+  await add("ES", "2026-09-30T21:59:59Z", 3); // Still September in Madrid.
+  await add("BR", "2026-09-30T22:00:00Z", 2); // Already October there.
+  await add("AR", "2026-10-31T22:59:59Z", 2); // Winter time since the 25th: still October.
+  await add("JP", "2026-12-05T12:00:00Z", 1);
+  await add("FR", "2026-12-15T12:00:00Z", 9); // After the end.
+  const past = await buildApp({ ...base, startsAt: new Date("2026-09-10T00:00:00Z"), endsAt: new Date("2026-12-10T00:00:00Z") });
+  assert.deepEqual((await past.inject("/api/months")).json(), {
+    current: null,
+    winners: [
+      { month: "2026-12", countries: ["JP"], paints: 1 },
+      { month: "2026-10", countries: ["AR", "BR"], paints: 2 },
+      { month: "2026-09", countries: ["ES"], paints: 3 },
+    ],
+  });
+  await past.close();
+
+  const ana = await player("ana", "ES", 5);
+  const live = await buildApp({ ...base, startsAt: new Date(Date.now() - 1000), endsAt: new Date(Date.now() + 1000 * 86_400_000) });
+  await post("/api/paint", { tile: 1 }, ana.session, live);
+  const { current, winners } = (await live.inject("/api/months")).json();
+  assert.deepEqual(current.standings, [{ country: "ES", paints: 1 }]);
+  assert.ok(Date.parse(current.endsAt) > Date.now() && Date.parse(current.endsAt) <= Date.now() + 31 * 86_400_000);
+  assert.deepEqual(winners, []);
+  await live.close();
+});

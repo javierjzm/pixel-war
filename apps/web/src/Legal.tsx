@@ -21,6 +21,7 @@ export function Rules() {
         <ul>
           <li>La partida empieza el {start} y termina el {end}, hora de Madrid.</li>
           <li>Gana la bandera que controle más casillas cuando termine. Después el mapa ya no cambia y las pintadas sin usar se pierden.</li>
+          <li>Además, cada mes gana la bandera que más pintadas haya hecho ese mes. El contador vuelve a cero el día 1, a las 00:00 de Madrid; el mapa no se borra.</li>
           <li>Cada pintada coloca tu bandera en una casilla de tierra.</li>
           <li>Puedes pintar una casilla que ya tenga otra bandera. También cuesta 1 pintada.</li>
           <li>Puedes jugar como invitado. Para comprar, ver anuncios o invitar amigos hay que guardar la cuenta con Google.</li>
@@ -38,6 +39,7 @@ export function Rules() {
         <ul>
           <li>The game starts on {start} and ends on {end}, Madrid time.</li>
           <li>The flag that controls the most tiles when it ends wins. After that the map no longer changes and unused paints are lost.</li>
+          <li>Each month also has a winner: the flag that made the most paints in it. The count goes back to zero on the 1st at 00:00, Madrid time; the map is not erased.</li>
           <li>Each paint places your flag on one land tile.</li>
           <li>You can paint over a tile that has another flag. It also costs 1 paint.</li>
           <li>You can play as a guest. To buy, watch ads or invite friends you must save your account with Google.</li>

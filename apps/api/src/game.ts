@@ -2,6 +2,7 @@ import websocket from "@fastify/websocket";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Accounts } from "./accounts.ts";
+import { cached } from "./cached.ts";
 import type { Db } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import type { Schedule } from "./schedule.ts";
@@ -10,7 +11,6 @@ import { LiveMap, TILE_COUNT } from "./map.ts";
 const tileId = z.coerce.number().int().min(0).max(TILE_COUNT - 1);
 const paintBody = z.object({ tile: tileId });
 const tileParams = z.object({ id: tileId });
-const RANKING_TTL = 10_000;
 
 type Options = { db: Db; accounts: Accounts; schedule: Schedule };
 
@@ -98,17 +98,4 @@ export async function registerGame(app: FastifyInstance, { db, accounts, schedul
     const rows = await countries();
     return { winners: rows.filter(({ tiles }) => tiles === rows[0]!.tiles), podium: rows.slice(0, 3) };
   });
-}
-
-/** Shares one query among everybody who asks within a few seconds. */
-function cached<T>(load: () => Promise<T>) {
-  let last: { at: number; value: Promise<T> } | null = null;
-  return () => {
-    if (!last || Date.now() - last.at > RANKING_TTL) {
-      const value = load();
-      last = { at: Date.now(), value };
-      value.catch(() => (last = null));
-    }
-    return last.value;
-  };
 }

@@ -13,6 +13,7 @@ import { HttpError, isUniqueViolation } from "./errors.ts";
 import { registerGame } from "./game.ts";
 import { type GoogleOptions, registerGoogle } from "./google.ts";
 import type { Locale, SendLink } from "./mail.ts";
+import { registerMonths } from "./months.ts";
 import { isOffensive, username } from "./names.ts";
 import { type PayPalOptions, registerPayPal } from "./paypal.ts";
 import { createSchedule } from "./schedule.ts";
@@ -339,6 +340,7 @@ export async function buildApp(options: Options) {
   }
   if (instagram) await registerStory(app, { db, accounts, publicUrl, instagram });
   await registerGame(app, { db, accounts, schedule });
+  await registerMonths(app, { db, schedule });
   if (ads) registerAds(app, { db, accounts, schedule, ads });
   if (stripe) await registerShop(app, { db, accounts, schedule, publicUrl, stripe });
   if (paypal) await registerPayPal(app, { db, accounts, schedule, publicUrl, paypal });

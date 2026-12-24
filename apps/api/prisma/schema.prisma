@@ -115,6 +115,8 @@ model Paint {
   user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  /// Monthly standings.
+  @@index([createdAt, country])
 }
 
 model AdView {

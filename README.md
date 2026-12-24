@@ -50,7 +50,7 @@ Las banderas del mapa se empaquetan con `npm run build:flags` (repetir al añadi
 
 ## Calendario
 
-La partida va del 1 de enero de 2027 al 1 de enero de 2028, a las 00:00 de Madrid. Se cambia con `GAME_START` y `GAME_END` en `.env`. La venta cierra una hora antes del final. Al terminar, la portada muestra el país ganador y ya no se puede pintar. **No adelantes el final con la partida empezada**: hay quien ha pagado contando con esa fecha.
+La partida va del 1 de enero de 2027 al 1 de enero de 2028, a las 00:00 de Madrid. Se cambia con `GAME_START` y `GAME_END` en `.env`. La venta cierra una hora antes del final. Cada mes gana la bandera con más pintadas de ese mes; se calcula del historial, sin tareas programadas. Al terminar, la portada muestra el país ganador y ya no se puede pintar. **No adelantes el final con la partida empezada**: hay quien ha pagado contando con esa fecha.
 
 ## Pagos y anuncios
 

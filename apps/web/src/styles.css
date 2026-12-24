@@ -69,7 +69,10 @@ h1, h2 { font-family: var(--display); font-weight: 700; line-height: .93; }
 .hero h1 { margin: 14px 0 16px; font-size: clamp(52px, 5.6vw, 88px); text-transform: uppercase; text-shadow: 0 2px 18px #07101a; }
 .hero h1 em { display: block; font-style: normal; color: var(--lime); }
 .subtitle { max-width: 420px; margin-bottom: 26px; font-size: 21px; text-shadow: 0 1px 10px #07101a; }
-.ends { margin-top: 22px; }
+.ends { margin-top: 16px; }
+.race { margin-top: 22px; }
+.leader { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.leader svg { width: 28px; color: var(--lime); }
 .result { max-width: 420px; margin-top: 18px; }
 .winner { display: flex; align-items: center; gap: 14px; color: var(--lime); }
 .winner svg { width: 40px; height: 40px; }
@@ -185,7 +188,12 @@ footer { margin-top: 24px; padding-block: 14px 24px; font-size: 13px; color: var
 .ranking, .territory { display: flex; flex-direction: column; padding: 24px 22px; }
 .ranking h2, .territory h2 { display: flex; align-items: center; gap: 13px; font-size: 46px; }
 .ranking h2 .icon { width: 25px; height: 25px; color: var(--lime); }
-.tabs { display: grid; grid-template-columns: 1fr 1fr; margin: 16px 0; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 16px 0; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.tabs button::first-letter { text-transform: uppercase; }
+.month-rule { margin-top: 12px; }
+.month { flex: 1; min-width: 0; }
+.month small { display: block; color: var(--muted); }
+.month small::first-letter { text-transform: uppercase; }
 .tabs button { padding: 7px; color: var(--muted); background: none; border: 0; border-radius: 5px; }
 .tabs button[aria-pressed="true"] { font-weight: 700; color: var(--lime); background: #2a3a24; }
 .columns { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
