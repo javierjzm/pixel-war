@@ -22,12 +22,12 @@ export function Shop({ me, onClose }: { me: Profile; onClose: () => void }) {
   const valid = Number.isInteger(quantity) && quantity >= MIN_PURCHASE && quantity <= MAX_PURCHASE;
   const euros = (paints: number) => formatEuros(paints * PAINT_PRICE_CENTS, locale);
 
-  async function pay(method: "paypal" | "checkout") {
+  async function pay() {
     if (!consent) return setError("err_consent");
     setBusy(true);
     setError(null);
     try {
-      const { url } = await api<{ url: string }>(`/shop/${method}`, { quantity, locale, consent });
+      const { url } = await api<{ url: string }>("/shop/checkout", { quantity, locale, consent });
       sessionStorage.setItem(BALANCE_BEFORE, String(me.balance));
       location.assign(url);
     } catch (e) {
@@ -86,10 +86,7 @@ export function Shop({ me, onClose }: { me: Profile; onClose: () => void }) {
         <span>{t("consent")} <Link href="/condiciones">{t("terms")}</Link></span>
       </label>
       {error && <p className="error" role="alert">{t(error)}</p>}
-      <div className="methods">
-        {config?.shop?.paypal && <button type="button" className="primary" disabled={!valid || busy} onClick={() => pay("paypal")}>{t("payPaypal")}</button>}
-        {config?.shop?.card && <button type="button" className={config.shop.paypal ? "secondary" : "primary"} disabled={!valid || busy} onClick={() => pay("checkout")}>{t("payCard")}</button>}
-      </div>
+      <button type="button" className="primary pay" disabled={!valid || busy} onClick={pay}>{t("pay")}</button>
       <p className="muted small center">{t("payNote")}</p>
     </Modal>
   );

@@ -6,7 +6,6 @@ import {
   instagramOptions,
   loadConfig,
   mailOptions,
-  paypalOptions,
   stripeOptions,
 } from "./config.ts";
 import { createDb } from "./db.ts";
@@ -23,7 +22,6 @@ const app = await buildApp({
   startsAt: config.GAME_START,
   endsAt: config.GAME_END,
   stripe: stripeOptions(config),
-  paypal: paypalOptions(config),
   instagram: instagramOptions(config),
   ads: adOptions(config),
   captcha: captchaOptions(config),

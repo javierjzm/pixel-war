@@ -11,7 +11,7 @@ import { useRawJson } from "./rawJson.ts";
 export type StripeOptions = { secretKey: string; webhookSecret: string };
 type Options = { db: Db; accounts: Accounts; schedule: Schedule; publicUrl: string; stripe: StripeOptions };
 
-export const checkoutBody = z.object({
+const checkoutBody = z.object({
   quantity: z.number().int().min(MIN_PURCHASE).max(MAX_PURCHASE),
   locale: z.enum(["es", "en"]).default("es"),
   /** The buyer asks for immediate delivery and gives up the right of withdrawal, as EU law requires. */

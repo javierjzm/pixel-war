@@ -56,9 +56,15 @@ La partida va del 1 de enero de 2027 al 1 de enero de 2028, a las 00:00 de Madri
 
 Se activan al rellenar sus variables en `.env` (ver `.env.example`). Vacías, sus botones no aparecen.
 
-Al devolver un pago desde Stripe o PayPal, o si el banco lo anula, sus pintadas se retiran solas del saldo. Las ya usadas no se recuperan. Si ganas la disputa, devuélvelas con el comando `pintadas`.
+Al devolver un pago desde Stripe, o si el banco lo anula, sus pintadas se retiran solas del saldo. Las ya usadas no se recuperan. Si ganas la disputa, devuélvelas con el comando `pintadas`.
 
-PayPal conviene con la tarifa de micropagos (se solicita a PayPal). Para probarlo sin dinero real: credenciales de sandbox y `PAYPAL_API=https://api-m.sandbox.paypal.com`.
+Stripe:
+
+1. En **Configuración > Métodos de pago**, activar los que se quieran (tarjeta, Bizum, PayPal, Apple Pay, Google Pay). La página de pago los muestra sin tocar código.
+2. En **Desarrolladores > Webhooks**, crear uno hacia `https://<dominio>/api/shop/webhook` con los eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded` y `charge.dispute.created`.
+3. Poner la clave secreta y el secreto del webhook en `.env` y desplegar.
+
+Para probar sin dinero real: las claves `sk_test_` y la tarjeta `4242 4242 4242 4242`.
 
 ## Invitaciones
 

@@ -15,7 +15,6 @@ import { type GoogleOptions, registerGoogle } from "./google.ts";
 import type { Locale, SendLink } from "./mail.ts";
 import { registerMonths } from "./months.ts";
 import { isOffensive, username } from "./names.ts";
-import { type PayPalOptions, registerPayPal } from "./paypal.ts";
 import { createSchedule } from "./schedule.ts";
 import { registerShop, type StripeOptions } from "./shop.ts";
 import { type InstagramOptions, registerStory } from "./story.ts";
@@ -54,7 +53,6 @@ type Options = {
   startsAt: Date;
   endsAt?: Date;
   stripe?: StripeOptions | null;
-  paypal?: PayPalOptions | null;
   instagram?: InstagramOptions | null;
   ads?: AdOptions | null;
   captcha?: CaptchaOptions | null;
@@ -65,7 +63,7 @@ type Options = {
 };
 
 export async function buildApp(options: Options) {
-  const { db, sendLink, publicUrl, startsAt, stripe = null, paypal = null, ads = null, captcha = null } = options;
+  const { db, sendLink, publicUrl, startsAt, stripe = null, ads = null, captcha = null } = options;
   const { endsAt = new Date(DEFAULT_END), google = null, instagram = null, giftsPerNetwork = 15, logger = false, rateLimits = true } = options;
   const accounts = createAccounts(db);
   const schedule = createSchedule(startsAt, endsAt);
@@ -199,7 +197,7 @@ export async function buildApp(options: Options) {
     startsAt: startsAt.toISOString(),
     endsAt: endsAt.toISOString(),
     now: new Date().toISOString(),
-    shop: stripe || paypal ? { paypal: paypal !== null, card: stripe !== null } : null,
+    shop: stripe !== null,
     ads: ads && { dailyLimit: ads.dailyLimit },
     google: google !== null,
     email: sendLink !== null,
@@ -343,7 +341,6 @@ export async function buildApp(options: Options) {
   await registerMonths(app, { db, schedule });
   if (ads) registerAds(app, { db, accounts, schedule, ads });
   if (stripe) await registerShop(app, { db, accounts, schedule, publicUrl, stripe });
-  if (paypal) await registerPayPal(app, { db, accounts, schedule, publicUrl, paypal });
 
   return app;
 }

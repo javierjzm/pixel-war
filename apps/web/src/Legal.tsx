@@ -71,8 +71,7 @@ export function Privacy() {
           <p>Guardamos tu nombre de jugador, la bandera que eliges y los movimientos de tu saldo de pintadas{config?.email && ", y tu correo si te registras con él"}. Los usamos para crear tu cuenta y hacer funcionar el juego.</p>
           <p>Tu nombre de jugador y tu bandera son públicos en el ranking y en las casillas que pintas. Tu nombre también aparece en tu enlace de invitación. Si entras por el enlace de otro jugador, guardamos quién te invitó para darle su premio.</p>
           {config?.google && <p>Si guardas tu cuenta con Google, guardamos el identificador que Google nos da para reconocerte. Google también nos envía tu correo, pero no lo guardamos ni lo usamos.</p>}
-          {config?.shop?.card && <p>Los pagos con tarjeta los gestiona Stripe, que recibe tus datos de pago y el correo que indiques. Nosotros nunca vemos la tarjeta.</p>}
-          {config?.shop?.paypal && <p>Los pagos con PayPal los gestiona PayPal. Le enviamos un identificador interno de tu cuenta y la compra, sin tu correo ni tu nombre de jugador.</p>}
+          {config?.shop && <p>Los pagos los gestiona Stripe, que recibe tus datos de pago, el correo que indiques y un identificador interno de tu cuenta. Nosotros nunca vemos los datos de tu tarjeta.</p>}
           <p>Para evitar cuentas falsas, al crear tu cuenta guardamos durante unas 24 horas la dirección IP desde la que lo haces. Puede permanecer hasta 14 días más en las copias de seguridad.</p>
           {config?.instagram && <p>Si nos mencionas en una story, Instagram nos avisa y te respondemos con un código. Guardamos una huella de tu identificador de Instagram para dar el premio una sola vez, no tu usuario ni la story.</p>}
           {config?.captcha && <p>Al registrarte, Cloudflare Turnstile comprueba que no eres un robot. Para ello recibe tu IP y datos técnicos de tu navegador.</p>}
@@ -86,8 +85,7 @@ export function Privacy() {
           <p>We store your player name, chosen flag and changes to your paint balance{config?.email && ", and your email if you sign up with it"}. We use them to create your account and run the game.</p>
           <p>Your player name and flag are public in the ranking and on the tiles you paint. Your name also appears in your invite link. If you come through another player's link, we store who invited you to give them their reward.</p>
           {config?.google && <p>If you save your account with Google, we store the identifier Google gives us to recognise you. Google also sends us your email, but we neither store nor use it.</p>}
-          {config?.shop?.card && <p>Card payments are handled by Stripe, which receives your payment details and the email you enter. We never see your card.</p>}
-          {config?.shop?.paypal && <p>PayPal payments are handled by PayPal. We send it an internal identifier of your account and the purchase, without your email or player name.</p>}
+          {config?.shop && <p>Payments are handled by Stripe, which receives your payment details, the email you enter and an internal identifier of your account. We never see your card details.</p>}
           <p>To prevent fake accounts, when you create yours we keep the IP address you do it from for about 24 hours. It may stay in backups for up to 14 more days.</p>
           {config?.instagram && <p>If you mention us in a story, Instagram notifies us and we reply with a code. We keep a fingerprint of your Instagram identifier so the reward is given only once, not your username or the story.</p>}
           {config?.captcha && <p>When you sign up, Cloudflare Turnstile checks that you are not a robot. To do so it receives your IP and technical data about your browser.</p>}

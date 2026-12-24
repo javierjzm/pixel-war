@@ -26,9 +26,6 @@ const schema = z.object({
   GAME_END: date(DEFAULT_END),
   STRIPE_SECRET_KEY: optional,
   STRIPE_WEBHOOK_SECRET: optional,
-  PAYPAL_CLIENT_ID: optional,
-  PAYPAL_CLIENT_SECRET: optional,
-  PAYPAL_API: z.preprocess((value) => value || undefined, z.url().default("https://api-m.paypal.com")),
   INSTAGRAM_USERNAME: optional.transform((value) => value?.replace(/^@/, "")),
   INSTAGRAM_ACCESS_TOKEN: optional,
   INSTAGRAM_APP_SECRET: optional,
@@ -61,11 +58,6 @@ export const mailOptions = (config: Config) =>
 export const stripeOptions = (config: Config) =>
   config.STRIPE_SECRET_KEY && config.STRIPE_WEBHOOK_SECRET
     ? { secretKey: config.STRIPE_SECRET_KEY, webhookSecret: config.STRIPE_WEBHOOK_SECRET }
-    : null;
-
-export const paypalOptions = (config: Config) =>
-  config.PAYPAL_CLIENT_ID && config.PAYPAL_CLIENT_SECRET
-    ? { api: config.PAYPAL_API, clientId: config.PAYPAL_CLIENT_ID, secret: config.PAYPAL_CLIENT_SECRET }
     : null;
 
 export const instagramOptions = (config: Config) =>

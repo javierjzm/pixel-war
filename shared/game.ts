@@ -26,8 +26,8 @@ export type PublicConfig = {
   startsAt: string;
   endsAt: string;
   now: string;
-  /** Payment methods on offer, or null when nothing is for sale. */
-  shop: { paypal: boolean; card: boolean } | null;
+  /** Whether paints are for sale. */
+  shop: boolean;
   ads: { dailyLimit: number } | null;
   /** Ways to save an account and get back into it. */
   google: boolean;

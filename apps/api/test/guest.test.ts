@@ -15,7 +15,7 @@ const google = {
   tokenUrl: "https://google.test/token",
 };
 const ads = { videoUrl: "/ads/test.mp4", linkUrl: null, seconds: 15, dailyLimit: 2 };
-const paypal = { api: "https://paypal.test", clientId: "id", secret: "secret" };
+const stripe = { secretKey: "test", webhookSecret: "whsec_test" };
 const app = await buildApp({
   db,
   publicUrl: "http://localhost",
@@ -24,7 +24,7 @@ const app = await buildApp({
   sendLink: null,
   google,
   ads,
-  paypal,
+  stripe,
 });
 
 before(() => app.ready());
@@ -87,7 +87,7 @@ test("a guest plays at once, but must save the account to buy, watch ads or invi
     friends: 0,
   });
   assert.equal((await send(jar, "POST", "/api/paint", { tile: 3 })).json().balance, 9);
-  for (const path of ["/api/shop/paypal", "/api/ads/start"]) {
+  for (const path of ["/api/shop/checkout", "/api/ads/start"]) {
     assert.equal((await send(jar, "POST", path, { quantity: 10 })).json().error, "save_first", path);
   }
   assert.equal(await withGoogle(t, jar, "g1"), "/mapa/es?google=saved");
