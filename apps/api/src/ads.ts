@@ -4,9 +4,10 @@ import { AD_COOLDOWN_SECONDS, AD_REWARD } from "../../../shared/game.ts";
 import { type Accounts, credit, type Tx } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import type { Schedule } from "./schedule.ts";
 
 export type AdOptions = { videoUrl: string; linkUrl: string | null; seconds: number; dailyLimit: number };
-type Options = { db: Db; accounts: Accounts; assertStarted: () => void; ads: AdOptions };
+type Options = { db: Db; accounts: Accounts; schedule: Schedule; ads: AdOptions };
 
 const DAY = 86_400_000;
 const VIEW_TTL = 30 * 60_000;
@@ -16,7 +17,7 @@ const completeBody = z.object({ id: z.uuid() });
  * Rewarded sponsor videos hosted by us. A browser can always pretend it played the video, so the
  * server enforces what it can: real elapsed time, single use, cooldown and a daily cap.
  */
-export function registerAds(app: FastifyInstance, { db, accounts, assertStarted, ads }: Options) {
+export function registerAds(app: FastifyInstance, { db, accounts, schedule, ads }: Options) {
   async function status(client: Pick<Tx, "adView">, userId: string) {
     const recent = await client.adView.findMany({
       where: { userId, completedAt: { gt: new Date(Date.now() - DAY) } },
@@ -33,7 +34,7 @@ export function registerAds(app: FastifyInstance, { db, accounts, assertStarted,
   app.get("/api/ads", async (req) => status(db, (await accounts.requireUser(req)).id));
 
   app.post("/api/ads/start", async (req) => {
-    assertStarted();
+    schedule.assertPlaying();
     const user = await accounts.requireSaved(req);
     if ((await status(db, user.id)).waitSeconds) throw new HttpError(429, "ad_wait");
     await db.adView.deleteMany({ where: { userId: user.id, completedAt: null } });

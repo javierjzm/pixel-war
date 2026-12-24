@@ -23,7 +23,7 @@ const region = new Intl.Locale(navigator.language).region ?? "";
 const defaultCountry = COUNTRY_CODES.includes(region) ? region : "ES";
 
 export function Enlist({ view, setView, token }: Props) {
-  const { me, setMe, started, config } = useSession();
+  const { me, setMe, started, ended, config } = useSession();
   const { t, locale } = useT();
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -112,7 +112,7 @@ export function Enlist({ view, setView, token }: Props) {
         <h2>{t("welcome")}</h2>
         <p className="player"><Flag code={me.country} /><span><small>{t("yourFlag")}: {countryName(me.country, locale)}</small><strong>{me.username}</strong></span></p>
         <p className="balance"><b>{me.balance}</b> {t(started ? "balanceLive" : "balance")}</p>
-        <p className="muted">{t(!me.gifts ? "giftLimit" : started ? "giftNoteLive" : "giftNote")}</p>
+        <p className="muted">{t(ended ? "overNote" : !me.gifts ? "giftLimit" : started ? "giftNoteLive" : "giftNote")}</p>
         {!me.saved && config?.google && (
           <div className="save">
             <p>{t("saveNote")}</p>
@@ -120,7 +120,7 @@ export function Enlist({ view, setView, token }: Props) {
             <GoogleButton />
           </div>
         )}
-        {started && <Link className="primary button" href="/mapa">{t("enterMap")}</Link>}
+        {started && <Link className="primary button" href="/mapa">{t(ended ? "seeMap" : "enterMap")}</Link>}
       </>
     );
   } else if (view === "activate") {
@@ -159,6 +159,14 @@ export function Enlist({ view, setView, token }: Props) {
         <button type="button" className="secondary" onClick={() => setView("register")}>{t("back")}</button>
       </form>
     );
+  } else if (ended) {
+    content = (
+      <>
+        <h2>{t("over")}</h2>
+        <p className="muted">{t("overNote")}</p>
+        <Link className="primary button" href="/mapa">{t("seeMap")}</Link>
+      </>
+    );
   } else {
     content = (
       <form onSubmit={submit}>
@@ -194,7 +202,7 @@ export function Enlist({ view, setView, token }: Props) {
   return (
     <aside className="enlist panel" id="alistate">
       {content}
-      <ShareBox />
+      {!ended && <ShareBox />}
       {me && <DeleteAccount />}
     </aside>
   );

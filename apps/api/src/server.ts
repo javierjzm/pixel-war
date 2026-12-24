@@ -21,6 +21,7 @@ const app = await buildApp({
   google: googleOptions(config),
   publicUrl: config.PUBLIC_URL,
   startsAt: config.GAME_START,
+  endsAt: config.GAME_END,
   stripe: stripeOptions(config),
   paypal: paypalOptions(config),
   instagram: instagramOptions(config),

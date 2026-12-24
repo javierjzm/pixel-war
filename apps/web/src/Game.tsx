@@ -1,10 +1,11 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { COUNTRY_CODES } from "../../../shared/countries.ts";
+import { SHOP_CLOSES_BEFORE_END_MS } from "../../../shared/game.ts";
 import { Ads } from "./Ads.tsx";
 import { api, ApiError, get, type Profile } from "./api.ts";
 import { Flag } from "./flags.tsx";
 import { GoogleButton, InAppWarning } from "./Google.tsx";
-import { countryName, type Key, useT } from "./i18n.ts";
+import { countryName, formatMoment, type Key, useT } from "./i18n.ts";
 import { BackIcon, CheckIcon, CloseIcon, FullscreenIcon, PlayIcon, SearchIcon } from "./icons.tsx";
 import { Modal } from "./Modal.tsx";
 import { MapView } from "./mapView.ts";
@@ -72,7 +73,7 @@ const normalize = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "")
 
 function MapPage({ store }: { store: GameStore }) {
   const { t, locale } = useT();
-  const { me, setMe, config, started, startsAt } = useSession();
+  const { me, setMe, config, started, startsAt, ended, endsAt } = useSession();
   useStoreVersion(store);
   const requested = usePath().split("/")[2]?.toUpperCase() ?? "";
   const country = TERRITORIES.includes(requested) ? requested : null;
@@ -88,7 +89,8 @@ function MapPage({ store }: { store: GameStore }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<Key | null>(null);
 
-  const canPaint = started && me !== null;
+  const canPaint = started && !ended && me !== null;
+  const selling = Date.now() < endsAt - SHOP_CLOSES_BEFORE_END_MS;
   const openModal = (next: "shop" | "ads") => {
     setError(null);
     setModal(me?.saved ? next : "save");
@@ -195,7 +197,6 @@ function MapPage({ store }: { store: GameStore }) {
     } else if (event.key === "Escape") setTile(null);
   };
 
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Madrid" }).format(startsAt);
   const name = country && countryName(country, locale);
 
   return (
@@ -209,7 +210,7 @@ function MapPage({ store }: { store: GameStore }) {
         {canPaint && (
           <div className="actions">
             {config?.ads && <button type="button" className="secondary" onClick={() => openModal("ads")}><PlayIcon />{t("watchAd")}</button>}
-            {config?.shop && <button type="button" className="primary" onClick={() => openModal("shop")}>{t("buy")}</button>}
+            {config?.shop && selling && <button type="button" className="primary" onClick={() => openModal("shop")}>{t("buy")}</button>}
           </div>
         )}
       </header>
@@ -248,7 +249,7 @@ function MapPage({ store }: { store: GameStore }) {
             <Flag code={me.country} />
             <p className="own"><small>{t("yourFlag")}</small><strong>{countryName(me.country, locale)}</strong></p>
             <p className="have">{me.balance} {t(me.balance === 1 ? "paint" : "paints")}</p>
-            {started && (
+            {started && !ended && (
               <label className="switch">
                 <input type="checkbox" checked={paintMode} onChange={(e) => setPaintMode(e.target.checked)} />
                 {t("paintMode")}
@@ -256,9 +257,9 @@ function MapPage({ store }: { store: GameStore }) {
             )}
           </>
         ) : (
-          <Link className="primary button" href="/">{t("enlist")}</Link>
+          !ended && <Link className="primary button" href="/">{t("enlist")}</Link>
         )}
-        <p className="muted hint">{!started ? t("startsIn").replace("{date}", date) : t(me ? "barHint" : "barLogin")}</p>
+        <p className="muted hint">{ended ? t("overNote") : !started ? t("startsIn").replace("{date}", formatMoment(startsAt, locale)) : t(me ? "barHint" : "barLogin")}</p>
       </section>
 
       {modal === "shop" && me && <Shop me={me} onClose={() => setModal(null)} />}

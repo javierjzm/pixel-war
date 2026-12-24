@@ -29,6 +29,7 @@ const app = await buildApp({
 
 before(() => app.ready());
 beforeEach(async () => {
+  await db.cell.deleteMany();
   await db.user.deleteMany();
   await db.formerPlayer.deleteMany();
 });

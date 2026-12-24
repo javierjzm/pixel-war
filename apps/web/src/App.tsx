@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { DEFAULT_START, type PublicConfig } from "../../../shared/game.ts";
+import { DEFAULT_END, DEFAULT_START, type PublicConfig } from "../../../shared/game.ts";
 import { api, ApiError, get, type Profile } from "./api.ts";
 import { Countdown } from "./Countdown.tsx";
 import { Enlist, type View } from "./Enlist.tsx";
@@ -9,6 +9,7 @@ import { dictionaries, type Key, type Locale, LocaleContext } from "./i18n.ts";
 import { PixelsIcon } from "./icons.tsx";
 import { isInvite } from "./invite.ts";
 import { contact, Privacy, Rules, Terms } from "./Legal.tsx";
+import { Result } from "./Result.tsx";
 import { Link, navigate, usePath } from "./router.tsx";
 import { type Session, SessionContext } from "./session.ts";
 import { WorldMap } from "./WorldMap.tsx";
@@ -42,8 +43,10 @@ export function App() {
   const [me, setMe] = useState<Profile | null>(null);
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [started, setStarted] = useState(false);
+  const [ended, setEnded] = useState(false);
   const [flash, setFlash] = useState(outcome);
   const startsAt = Date.parse(config?.startsAt ?? DEFAULT_START);
+  const endsAt = Date.parse(config?.endsAt ?? DEFAULT_END);
   const t = (key: Key) => dictionaries[locale][key];
 
   useEffect(() => {
@@ -71,11 +74,14 @@ export function App() {
     return () => removeEventListener("hashchange", onHash);
   }, []);
 
-  // Opens the game at the exact moment, by the server's clock, without a reload.
+  // Opens and closes the game at the exact moment, by the server's clock, without a reload.
   useEffect(() => {
     if (!config) return;
     const offset = Date.parse(config.now) - Date.now();
-    const check = () => setStarted(Date.now() + offset >= startsAt);
+    const check = () => {
+      setStarted(Date.now() + offset >= startsAt);
+      setEnded(Date.now() + offset >= endsAt);
+    };
     check();
     const id = setInterval(check, 1000);
     return () => clearInterval(id);
@@ -102,7 +108,7 @@ export function App() {
     setView("register");
   };
 
-  const session: Session = { me, setMe, config, started, startsAt, forget };
+  const session: Session = { me, setMe, config, started, startsAt, ended, endsAt, forget };
   const onMap = path === "/mapa" || path.startsWith("/mapa/");
   const link = (href: string, key: Key, current: boolean) => (
     <Link href={href} aria-current={current ? "page" : undefined}>{t(key)}</Link>
@@ -139,11 +145,17 @@ export function App() {
       <main className="home">
         <section className="hero">
           <Globe />
-          <p className="eyebrow">{t(started ? "live" : "open")}</p>
-          <h1>{t("title1")} <em>{t("title2")}</em></h1>
-          <p className="subtitle">{t("subtitle")}</p>
-          {started ? (
-            <Link className="primary button enter" href="/mapa">{t("enterMap")}</Link>
+          <p className="eyebrow">{t(ended ? "over" : started ? "live" : "open")}</p>
+          <h1>{t(ended ? "overTitle1" : "title1")} <em>{t(ended ? "overTitle2" : "title2")}</em></h1>
+          {!ended && <p className="subtitle">{t("subtitle")}</p>}
+          {ended ? (
+            <Result />
+          ) : started ? (
+            <>
+              <Link className="primary button enter" href="/mapa">{t("enterMap")}</Link>
+              <p className="muted ends">{t("endsIn")}</p>
+              <Countdown to={endsAt} />
+            </>
           ) : (
             <><p className="muted">{t("start")}</p><Countdown to={startsAt} /></>
           )}
@@ -176,7 +188,7 @@ export function App() {
             ) : (
               <>
                 <button type="button" className="link" onClick={() => show("login")}>{t("login")}</button>
-                <button type="button" className="primary wide" onClick={() => show("register")}>{t("enlist")}</button>
+                {!ended && <button type="button" className="primary wide" onClick={() => show("register")}>{t("enlist")}</button>}
               </>
             )}
             <select className="lang" name="locale" aria-label={t("language")} value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>

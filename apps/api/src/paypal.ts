@@ -5,10 +5,11 @@ import { PAINT_PRICE_CENTS } from "../../../shared/game.ts";
 import { type Accounts, credit, revoke } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import type { Schedule } from "./schedule.ts";
 import { checkoutBody } from "./shop.ts";
 
 export type PayPalOptions = { api: string; clientId: string; secret: string };
-type Options = { db: Db; accounts: Accounts; assertStarted: () => void; publicUrl: string; paypal: PayPalOptions };
+type Options = { db: Db; accounts: Accounts; schedule: Schedule; publicUrl: string; paypal: PayPalOptions };
 
 const orderId = z.string().regex(/^[A-Z0-9]{1,36}$/);
 const captureBody = z.object({ orderId });
@@ -58,7 +59,7 @@ const captureSchema = z.object({
 const price = (quantity: number) => ((quantity * PAINT_PRICE_CENTS) / 100).toFixed(2);
 
 export async function registerPayPal(app: FastifyInstance, options: Options) {
-  const { db, accounts, assertStarted, publicUrl, paypal } = options;
+  const { db, accounts, schedule, publicUrl, paypal } = options;
   let token: { value: string; expiresAt: number } | null = null;
 
   async function accessToken() {
@@ -105,6 +106,8 @@ export async function registerPayPal(app: FastifyInstance, options: Options) {
     let order = await readOrder(id);
     let refused = false;
     if (order.status === "APPROVED") {
+      // Not charged: the paints could no longer be used.
+      if (schedule.hasEnded()) return { status: "declined", paints: 0 };
       const res = await call("POST", `/v2/checkout/orders/${id}/capture`, {});
       // 422 also means that the buyer's return and the webhook met here and the other one charged it.
       refused = res.status === 422;
@@ -149,7 +152,7 @@ export async function registerPayPal(app: FastifyInstance, options: Options) {
   }
 
   app.post("/api/shop/paypal", async (req) => {
-    assertStarted();
+    schedule.assertSelling();
     const user = await accounts.requireSaved(req);
     const { quantity, locale } = checkoutBody.parse(req.body);
     try {

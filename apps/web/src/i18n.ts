@@ -96,6 +96,14 @@ const es = {
   howTo: "Cómo jugar",
   account: "Cuenta",
   live: "Partida en curso",
+  endsIn: "La partida termina en",
+  over: "Partida terminada",
+  overTitle1: "El mundo ya",
+  overTitle2: "tiene dueño.",
+  overNote: "La partida ha terminado. El mapa y el ranking ya no cambian.",
+  seeMap: "Ver el mapa final",
+  winner: "Gana la partida",
+  winners: "Empate entre",
   enterMap: "Entrar al mapa",
   giftNoteLive: "Ya puedes usarlas en el mapa.",
   balanceLive: "pintadas disponibles",
@@ -138,6 +146,7 @@ const es = {
   watchAd: "Ver anuncio · +1",
   buy: "Comprar pintadas",
   buyIntro: "Añade pintadas a tu saldo y elige qué casillas pintar.",
+  buyEnd: "Úsalas antes de que termine la partida, el {date}.",
   choosePack: "Elige un pack",
   otherAmount: "Otra cantidad",
   perPaint: "{price} por pintada · de {min} a {max}",
@@ -165,6 +174,7 @@ const es = {
   err_no_paints: "No te quedan pintadas.",
   err_already_yours: "Esa casilla ya lleva tu bandera.",
   err_not_started: "La partida aún no ha empezado.",
+  err_ended: "La partida ha terminado.",
   err_unauthorized: "Inicia sesión para continuar.",
   err_ad_wait: "Todavía no puedes ver otro anuncio.",
   err_ad_incomplete: "El anuncio no se ha completado. Vuelve a intentarlo.",
@@ -289,6 +299,14 @@ const en: Record<Key, string> = {
   howTo: "How to play",
   account: "Account",
   live: "Game in progress",
+  endsIn: "The game ends in",
+  over: "Game over",
+  overTitle1: "The world",
+  overTitle2: "has an owner.",
+  overNote: "The game is over. The map and the ranking no longer change.",
+  seeMap: "See the final map",
+  winner: "Winner",
+  winners: "Tie between",
   enterMap: "Enter the map",
   giftNoteLive: "You can use them on the map now.",
   balanceLive: "paints available",
@@ -331,6 +349,7 @@ const en: Record<Key, string> = {
   watchAd: "Watch ad · +1",
   buy: "Buy paints",
   buyIntro: "Add paints to your balance and choose which tiles to paint.",
+  buyEnd: "Use them before the game ends, on {date}.",
   choosePack: "Choose a pack",
   otherAmount: "Other amount",
   perPaint: "{price} per paint · {min} to {max}",
@@ -358,6 +377,7 @@ const en: Record<Key, string> = {
   err_no_paints: "You have no paints left.",
   err_already_yours: "That tile already has your flag.",
   err_not_started: "The game hasn't started yet.",
+  err_ended: "The game is over.",
   err_unauthorized: "Log in to continue.",
   err_ad_wait: "You can't watch another ad yet.",
   err_ad_incomplete: "The ad wasn't completed. Please try again.",
@@ -401,3 +421,7 @@ export const formatNumber = (value: number, locale: Locale) =>
 
 export const formatEuros = (cents: number, locale: Locale) =>
   new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(cents / 100);
+
+/** Date and time in Madrid, where the game is run. */
+export const formatMoment = (time: number, locale: Locale) =>
+  new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Madrid" }).format(time);

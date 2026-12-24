@@ -69,6 +69,15 @@ h1, h2 { font-family: var(--display); font-weight: 700; line-height: .93; }
 .hero h1 { margin: 14px 0 16px; font-size: clamp(52px, 5.6vw, 88px); text-transform: uppercase; text-shadow: 0 2px 18px #07101a; }
 .hero h1 em { display: block; font-style: normal; color: var(--lime); }
 .subtitle { max-width: 420px; margin-bottom: 26px; font-size: 21px; text-shadow: 0 1px 10px #07101a; }
+.ends { margin-top: 22px; }
+.result { max-width: 420px; margin-top: 18px; }
+.winner { display: flex; align-items: center; gap: 14px; color: var(--lime); }
+.winner svg { width: 40px; height: 40px; }
+.winner small { display: block; font-size: 14px; color: var(--muted); }
+.winner strong { font: 700 44px/1 var(--display); }
+.result ol { margin: 18px 0; padding: 0; list-style: none; }
+.result li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.result li b { margin-left: auto; font: 16px var(--mono); }
 .countdown { display: flex; gap: 8px; margin-top: 8px; }
 .countdown div { width: 83px; padding: 8px 0 12px; text-align: center; background: #142434; border: 1px solid var(--line); border-radius: 9px; }
 .countdown b { display: block; font: 32px/1.2 var(--mono); }

@@ -1,5 +1,5 @@
 import { INVITES_PER_DAY, MAX_PURCHASE, MIN_PURCHASE, PAINT_PRICE_CENTS } from "../../../shared/game.ts";
-import { formatEuros, formatNumber, useT } from "./i18n.ts";
+import { formatEuros, formatMoment, formatNumber, useT } from "./i18n.ts";
 import { Link } from "./router.tsx";
 import { useSession } from "./session.ts";
 
@@ -12,13 +12,15 @@ export const contact: string = VITE_LEGAL_EMAIL;
 
 export function Rules() {
   const { t, locale } = useT();
-  const { config } = useSession();
+  const { config, startsAt, endsAt } = useSession();
+  const [start, end] = [startsAt, endsAt].map((time) => formatMoment(time, locale));
   return (
     <article className="legal-page panel">
       <h1>{t("howTo")}</h1>
       {locale === "es" ? (
         <ul>
-          <li>La partida empieza el 1 de enero de 2027 a las 00:00, hora de Madrid.</li>
+          <li>La partida empieza el {start} y termina el {end}, hora de Madrid.</li>
+          <li>Gana la bandera que controle más casillas cuando termine. Después el mapa ya no cambia y las pintadas sin usar se pierden.</li>
           <li>Cada pintada coloca tu bandera en una casilla de tierra.</li>
           <li>Puedes pintar una casilla que ya tenga otra bandera. También cuesta 1 pintada.</li>
           <li>Puedes jugar como invitado. Para comprar, ver anuncios o invitar amigos hay que guardar la cuenta con Google.</li>
@@ -34,7 +36,8 @@ export function Rules() {
         </ul>
       ) : (
         <ul>
-          <li>The game starts on 1 January 2027 at 00:00, Madrid time.</li>
+          <li>The game starts on {start} and ends on {end}, Madrid time.</li>
+          <li>The flag that controls the most tiles when it ends wins. After that the map no longer changes and unused paints are lost.</li>
           <li>Each paint places your flag on one land tile.</li>
           <li>You can paint over a tile that has another flag. It also costs 1 paint.</li>
           <li>You can play as a guest. To buy, watch ads or invite friends you must save your account with Google.</li>
@@ -98,6 +101,8 @@ export function Privacy() {
 
 export function Terms() {
   const { t, locale } = useT();
+  const { endsAt } = useSession();
+  const end = formatMoment(endsAt, locale);
   const price = formatEuros(PAINT_PRICE_CENTS, locale);
   const [min, max] = [MIN_PURCHASE, MAX_PURCHASE].map((paints) => `${formatNumber(paints, locale)} (${formatEuros(paints * PAINT_PRICE_CENTS, locale)})`);
   return (
@@ -108,6 +113,7 @@ export function Terms() {
           <p><strong>Vendedor:</strong> {owner}. <strong>Contacto:</strong> {contact || PENDING}.</p>
           <p><strong>Qué compras.</strong> Pintadas para usar en este juego. Cada una coloca tu bandera en una casilla. Es contenido digital: no tiene valor fuera del juego, no se puede cambiar por dinero ni pasar a otra cuenta.</p>
           <p><strong>Las casillas no son tuyas para siempre.</strong> Cualquier jugador puede pintar encima de las tuyas en cualquier momento, y eso no da derecho a reembolso.</p>
+          <p><strong>Hasta cuándo sirven.</strong> La partida termina el {end}, hora de Madrid. Las pintadas que no hayas usado para entonces se pierden, sin reembolso. Dejamos de vender una hora antes.</p>
           <p><strong>Precio.</strong> {price} por pintada, impuestos incluidos. Puedes comprar desde {min} hasta {max} en cada pago. El total se muestra antes de pagar.</p>
           <p><strong>Entrega.</strong> Las pintadas se suman a tu saldo cuando se confirma el pago, normalmente en segundos. Si no te llegan, escríbenos.</p>
           <p><strong>Desistimiento.</strong> Por ley tienes 14 días para arrepentirte de una compra a distancia. Al comprar pides recibir las pintadas al momento y aceptas que, una vez entregadas, pierdes ese derecho.</p>
@@ -121,6 +127,7 @@ export function Terms() {
           <p><strong>Seller:</strong> {owner}. <strong>Contact:</strong> {contact || PENDING}.</p>
           <p><strong>What you buy.</strong> Paints to use in this game. Each one places your flag on one tile. They are digital content: they have no value outside the game and cannot be exchanged for money or moved to another account.</p>
           <p><strong>Tiles are not yours for ever.</strong> Any player can paint over yours at any time, and that gives no right to a refund.</p>
+          <p><strong>Until when they work.</strong> The game ends on {end}, Madrid time. Paints you have not used by then are lost, without a refund. We stop selling one hour before.</p>
           <p><strong>Price.</strong> {price} per paint, taxes included. You can buy from {min} to {max} in each payment. The total is shown before you pay.</p>
           <p><strong>Delivery.</strong> Paints are added to your balance when the payment is confirmed, normally within seconds. If they do not arrive, write to us.</p>
           <p><strong>Right of withdrawal.</strong> By law you have 14 days to change your mind about a distance purchase. When you buy, you ask to receive the paints at once and accept that you lose that right once they are delivered.</p>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { MAX_PURCHASE, MIN_PURCHASE, PACKS, PAINT_PRICE_CENTS } from "../../../shared/game.ts";
 import { api, ApiError, type Profile } from "./api.ts";
 import { Flag } from "./flags.tsx";
-import { formatEuros, formatNumber, type Key, useT } from "./i18n.ts";
+import { formatEuros, formatMoment, formatNumber, type Key, useT } from "./i18n.ts";
 import { CartIcon, CheckIcon, PixelsIcon } from "./icons.tsx";
 import { Modal } from "./Modal.tsx";
 import { Link } from "./router.tsx";
@@ -13,7 +13,7 @@ export const BALANCE_BEFORE = "balanceBefore";
 
 export function Shop({ me, onClose }: { me: Profile; onClose: () => void }) {
   const { t, locale } = useT();
-  const { config } = useSession();
+  const { config, endsAt } = useSession();
   const [quantity, setQuantity] = useState<number>(PACKS[1]);
   const [custom, setCustom] = useState("");
   const [consent, setConsent] = useState(false);
@@ -38,7 +38,7 @@ export function Shop({ me, onClose }: { me: Profile; onClose: () => void }) {
 
   return (
     <Modal title={t("buy")} icon={<CartIcon />} onClose={onClose}>
-      <p className="muted">{t("buyIntro")}</p>
+      <p className="muted">{t("buyIntro")} {t("buyEnd").replace("{date}", formatMoment(endsAt, locale))}</p>
       <h3>{t("choosePack")}</h3>
       <div className="packs">
         {PACKS.map((pack) => (

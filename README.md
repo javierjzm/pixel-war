@@ -48,6 +48,10 @@ El registro por correo sigue programado. Se activa al rellenar `SMTP_URL`.
 Las banderas del mapa se empaquetan con `npm run build:flags` (repetir al añadir un país).
 **No lo regeneres con la partida empezada**: cambia la numeración de las casillas. Por lo mismo, en `shared/countries.ts` solo se añaden países al final.
 
+## Calendario
+
+La partida va del 1 de enero de 2027 al 1 de enero de 2028, a las 00:00 de Madrid. Se cambia con `GAME_START` y `GAME_END` en `.env`. La venta cierra una hora antes del final. Al terminar, la portada muestra el país ganador y ya no se puede pintar. **No adelantes el final con la partida empezada**: hay quien ha pagado contando con esa fecha.
+
 ## Pagos y anuncios
 
 Se activan al rellenar sus variables en `.env` (ver `.env.example`). Vacías, sus botones no aparecen.

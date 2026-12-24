@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Accounts } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import type { Schedule } from "./schedule.ts";
 import { LiveMap, TILE_COUNT } from "./map.ts";
 
 const tileId = z.coerce.number().int().min(0).max(TILE_COUNT - 1);
@@ -11,9 +12,9 @@ const paintBody = z.object({ tile: tileId });
 const tileParams = z.object({ id: tileId });
 const RANKING_TTL = 10_000;
 
-type Options = { db: Db; accounts: Accounts; assertStarted: () => void };
+type Options = { db: Db; accounts: Accounts; schedule: Schedule };
 
-export async function registerGame(app: FastifyInstance, { db, accounts, assertStarted }: Options) {
+export async function registerGame(app: FastifyInstance, { db, accounts, schedule }: Options) {
   const map = new LiveMap();
   await map.load(db);
   await app.register(websocket, { options: { maxPayload: 1024 } });
@@ -50,7 +51,7 @@ export async function registerGame(app: FastifyInstance, { db, accounts, assertS
   });
 
   app.post("/api/paint", { config: { rateLimit: { max: 600, timeWindow: "1 minute" } } }, async (req) => {
-    assertStarted();
+    schedule.assertPlaying();
     const user = await accounts.requireUser(req);
     const { tile } = paintBody.parse(req.body);
 
@@ -76,18 +77,38 @@ export async function registerGame(app: FastifyInstance, { db, accounts, assertS
   });
 
   type PlayerRow = { username: string; country: string; tiles: number };
-  let ranking: { at: number; rows: Promise<PlayerRow[]> } | null = null;
-  app.get("/api/ranking/players", async () => {
-    if (!ranking || Date.now() - ranking.at > RANKING_TTL) {
-      const rows = db.$queryRaw<PlayerRow[]>`
+  const players = cached(
+    () => db.$queryRaw<PlayerRow[]>`
         SELECT u."username", u."country", c."tiles"
         FROM (SELECT "userId", count(*)::int AS "tiles" FROM "Cell" WHERE "userId" IS NOT NULL
               GROUP BY "userId" ORDER BY "tiles" DESC, "userId" LIMIT 100) c
         JOIN "User" u ON u."id" = c."userId" AND u."bannedAt" IS NULL
-        ORDER BY c."tiles" DESC, u."username"`;
-      ranking = { at: Date.now(), rows };
-      rows.catch(() => (ranking = null));
-    }
-    return ranking.rows;
+        ORDER BY c."tiles" DESC, u."username"`,
+  );
+  app.get("/api/ranking/players", players);
+
+  type CountryRow = { country: string; tiles: number };
+  const countries = cached(
+    () => db.$queryRaw<CountryRow[]>`
+      SELECT "country", count(*)::int AS "tiles" FROM "Cell" GROUP BY "country" ORDER BY "tiles" DESC, "country"`,
+  );
+  /** Final podium. More than one winner only if they tie. */
+  app.get("/api/result", async () => {
+    if (!schedule.hasEnded()) throw new HttpError(403, "not_ended");
+    const rows = await countries();
+    return { winners: rows.filter(({ tiles }) => tiles === rows[0]!.tiles), podium: rows.slice(0, 3) };
   });
+}
+
+/** Shares one query among everybody who asks within a few seconds. */
+function cached<T>(load: () => Promise<T>) {
+  let last: { at: number; value: Promise<T> } | null = null;
+  return () => {
+    if (!last || Date.now() - last.at > RANKING_TTL) {
+      const value = load();
+      last = { at: Date.now(), value };
+      value.catch(() => (last = null));
+    }
+    return last.value;
+  };
 }

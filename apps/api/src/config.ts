@@ -1,11 +1,16 @@
 import { z } from "zod";
-import { DEFAULT_START } from "../../../shared/game.ts";
+import { DEFAULT_END, DEFAULT_START } from "../../../shared/game.ts";
 
 // Compose passes unset variables as empty strings.
 const optional = z.string().optional().transform((value) => value || undefined);
 
 const integer = (fallback: number, min: number, max: number) =>
   z.preprocess((value) => value || undefined, z.coerce.number().int().min(min).max(max).default(fallback));
+
+const date = (fallback: string) =>
+  optional
+    .transform((value) => new Date(value ?? fallback))
+    .refine((value) => !Number.isNaN(value.getTime()), "invalid date");
 
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -17,9 +22,8 @@ const schema = z.object({
   SMTP_URL: optional,
   MAIL_FROM: optional,
   PORT: z.coerce.number().default(3000),
-  GAME_START: optional
-    .transform((value) => new Date(value ?? DEFAULT_START))
-    .refine((date) => !Number.isNaN(date.getTime()), "invalid date"),
+  GAME_START: date(DEFAULT_START),
+  GAME_END: date(DEFAULT_END),
   STRIPE_SECRET_KEY: optional,
   STRIPE_WEBHOOK_SECRET: optional,
   PAYPAL_CLIENT_ID: optional,
@@ -36,7 +40,7 @@ const schema = z.object({
   TURNSTILE_SITE_KEY: optional,
   TURNSTILE_SECRET_KEY: optional,
   GIFTS_PER_NETWORK: integer(15, 1, 10_000),
-});
+}).refine((config) => config.GAME_START < config.GAME_END, "GAME_END must be after GAME_START");
 
 export type Config = z.infer<typeof schema>;
 export const loadConfig = (): Config => schema.parse(process.env);

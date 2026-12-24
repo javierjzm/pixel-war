@@ -318,3 +318,33 @@ test("paypal: refunds take the paints back once, and forged ones do nothing", as
   await notify("PAYMENT.CAPTURE.REVERSED", { id: "CAPORDER1" });
   assert.equal(await balanceOf(ana.id), 0);
 });
+
+test("after the end nobody can paint, watch ads or pay, and the winner is final", async (t) => {
+  const paypal = fakePayPal(t);
+  const ana = await player("ana", "ES", 5);
+  const leo = await player("leo", "AR", 5);
+  for (const tile of [1, 2, 3]) await post("/api/paint", { tile }, ana.session);
+  await post("/api/paint", { tile: 4 }, leo.session);
+  assert.equal((await app.inject("/api/result")).statusCode, 403);
+  await post("/api/shop/paypal", { quantity: 10, consent: true }, ana.session);
+  paypal.orders.get("ORDER1")!.status = "APPROVED";
+
+  const ended = await buildApp({ ...base, startsAt: new Date(0), endsAt: new Date(Date.now() - 1000) });
+  for (const path of ["/api/paint", "/api/ads/start", "/api/shop/checkout", "/api/shop/paypal"]) {
+    assert.equal((await post(path, { tile: 1 }, leo.session, ended)).json().error, "ended", path);
+  }
+  // Approved before the end but not charged yet: it never is.
+  assert.equal((await post("/api/shop/paypal/capture", { orderId: "ORDER1" }, ana.session, ended)).json().status, "declined");
+  assert.equal(paypal.charges, 0);
+  assert.deepEqual((await ended.inject("/api/result")).json(), {
+    winners: [{ country: "ES", tiles: 3 }],
+    podium: [{ country: "ES", tiles: 3 }, { country: "AR", tiles: 1 }],
+  });
+  await ended.close();
+
+  // Sales stop an hour earlier; painting does not.
+  const closing = await buildApp({ ...base, startsAt: new Date(0), endsAt: new Date(Date.now() + 1_800_000) });
+  assert.equal((await post("/api/shop/paypal", { quantity: 10, consent: true }, leo.session, closing)).json().error, "ended");
+  assert.equal((await post("/api/paint", { tile: 9 }, leo.session, closing)).statusCode, 200);
+  await closing.close();
+});

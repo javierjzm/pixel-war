@@ -4,7 +4,7 @@ import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
 import { COUNTRY_CODES } from "../../../shared/countries.ts";
-import type { PublicConfig } from "../../../shared/game.ts";
+import { DEFAULT_END, type PublicConfig } from "../../../shared/game.ts";
 import { assertHuman, canonicalEmail, type CaptchaOptions, isDisposable, networkOf } from "./abuse.ts";
 import { createAccounts, credit, identities, rewardInviter, SESSION_COOKIE as COOKIE, sha256, type Tx } from "./accounts.ts";
 import { type AdOptions, registerAds } from "./ads.ts";
@@ -15,6 +15,7 @@ import { type GoogleOptions, registerGoogle } from "./google.ts";
 import type { Locale, SendLink } from "./mail.ts";
 import { isOffensive, username } from "./names.ts";
 import { type PayPalOptions, registerPayPal } from "./paypal.ts";
+import { createSchedule } from "./schedule.ts";
 import { registerShop, type StripeOptions } from "./shop.ts";
 import { type InstagramOptions, registerStory } from "./story.ts";
 
@@ -50,6 +51,7 @@ type Options = {
   google?: GoogleOptions | null;
   publicUrl: string;
   startsAt: Date;
+  endsAt?: Date;
   stripe?: StripeOptions | null;
   paypal?: PayPalOptions | null;
   instagram?: InstagramOptions | null;
@@ -63,11 +65,9 @@ type Options = {
 
 export async function buildApp(options: Options) {
   const { db, sendLink, publicUrl, startsAt, stripe = null, paypal = null, ads = null, captcha = null } = options;
-  const { google = null, instagram = null, giftsPerNetwork = 15, logger = false, rateLimits = true } = options;
+  const { endsAt = new Date(DEFAULT_END), google = null, instagram = null, giftsPerNetwork = 15, logger = false, rateLimits = true } = options;
   const accounts = createAccounts(db);
-  const assertStarted = () => {
-    if (Date.now() < startsAt.getTime()) throw new HttpError(403, "not_started");
-  };
+  const schedule = createSchedule(startsAt, endsAt);
   // Only Caddy can reach this process, and it overwrites X-Forwarded-For.
   // Request logs are off: they would keep visitor IPs for ever. Errors are still logged.
   const app = Fastify({ logger, trustProxy: true, bodyLimit: 16_384, disableRequestLogging: true });
@@ -196,6 +196,7 @@ export async function buildApp(options: Options) {
 
   app.get("/api/config", async (): Promise<PublicConfig> => ({
     startsAt: startsAt.toISOString(),
+    endsAt: endsAt.toISOString(),
     now: new Date().toISOString(),
     shop: stripe || paypal ? { paypal: paypal !== null, card: stripe !== null } : null,
     ads: ads && { dailyLimit: ads.dailyLimit },
@@ -337,10 +338,10 @@ export async function buildApp(options: Options) {
     registerGoogle(app, { db, accounts, publicUrl, google, enter });
   }
   if (instagram) await registerStory(app, { db, accounts, publicUrl, instagram });
-  await registerGame(app, { db, accounts, assertStarted });
-  if (ads) registerAds(app, { db, accounts, assertStarted, ads });
-  if (stripe) await registerShop(app, { db, accounts, assertStarted, publicUrl, stripe });
-  if (paypal) await registerPayPal(app, { db, accounts, assertStarted, publicUrl, paypal });
+  await registerGame(app, { db, accounts, schedule });
+  if (ads) registerAds(app, { db, accounts, schedule, ads });
+  if (stripe) await registerShop(app, { db, accounts, schedule, publicUrl, stripe });
+  if (paypal) await registerPayPal(app, { db, accounts, schedule, publicUrl, paypal });
 
   return app;
 }
